@@ -1,15 +1,15 @@
 ---
 version: 1
 created: 2026-12-08T20:35Z
-updated: 2026-12-08T20:35Z
+updated: 2026-12-08T20:39Z
 project: magento-checkout-automation
 type: implementation-plan
 item: LIFECYCLE-P7-B2
-status: approved
+status: blocked
 approved: "2026-12-08"
 approved-by: project owner
 merge-authority: owner
-delivered: pending
+delivered: in-progress
 language: en-GB
 ---
 
@@ -75,4 +75,15 @@ owner decision. Present material changes in a linked revision for fresh approval
 
 ## Outcome
 
-Pending.
+### 8 December 2026
+
+Local approval record `193fde9`.
+
+Blocked by the existing high severity minimatch advisory GHSA-cf2h-pxjq-68xw.
+The locked tree resolves Cucumber 12.9.0 through glob 14.0.2 to minimatch
+11.0.5. On Node 24.21.0 verification passed types and 20 unit tests, then
+failed the policy audit. Both dry runs passed separately with 12 default
+and seven smoke scenarios. No dependency or audit rule changed.
+
+Docker was unavailable locally. Check actual CI execution and hold delivery
+for the audit, stack, owner merge decision and main evidence.

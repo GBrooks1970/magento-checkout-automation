@@ -12,6 +12,56 @@ reader is a hiring manager or technical lead assessing automation-architect
 capability. It is bounded deliberately: one journey, reviewable in roughly
 fifteen minutes.
 
+## Development Workflow
+
+Maintenance is complete. MAG-MAINT-03 and MAG-MAINT-04 remain candidates.
+Use the [architecture](docs/architecture.md), [QA strategy](docs/qa-strategy.md),
+[decisions](docs/adr/) and [audit policy](docs/dependency-audit-policy.md).
+
+When starting, resuming or delegating work, answer these questions.
+
+  - **What is current?** Reconcile the [backlog](docs/backlog.md), branch, PRs,
+    checks, latest handover and [plan index](docs/implementation-plans/_index.md).
+    Ask the maintainer for missing evidence. Resolve conflicts before proceeding.
+  - **Is a plan required?** Plan substantive changes, including dependencies and
+    documentation policy. Within existing authority, read-only investigation,
+    planning, meaning-preserving typos, factual status updates and routine records
+    are exempt. Record why an exemption applies. Keep all local checks.
+  - **Who approved this version?** Use the [template](docs/templates/implementation-plan.template.md).
+    Save the design, index it, present it in full and stop for explicit owner
+    approval. Record the decision and commit the approved plan and index before
+    implementation. Keep private evidence with the maintainer.
+  - **May work continue?** Check the item, version, scope, decision and approval
+    commit each time. A worklist or passing build cannot grant approval. Stop on
+    missing, stale, withdrawn or superseded authority. Respect all recorded holds.
+    For material changes link a new version and seek fresh approval. Unattended
+    workers must report the blocker and skip dependent work.
+
+### Project checks
+
+Use the [CI workflow](.github/workflows/ci.yml) for the exact steps and pins.
+
+Run `npm ci` and `npm run verify` for types, units, the policy audit and the
+default and smoke dry runs. A dry run cannot establish checkout behaviour.
+
+Follow [Running the suite](#running-the-suite) on an isolated stack. Check
+Docker storage, image availability and the pinned Compose overlay first.
+Require readiness, the Chromium suite and populated Serenity reports. Check
+that preflight actually enabled the suite. Record Firefox and WebKit results
+separately on main. Both are exploratory. Leave image baking out of routine
+verification. Tear down only the stack created for the check.
+
+### Delivery and handover
+
+Work on a branch. Record the tested revision and every failed, blocked or skipped
+check alongside passing evidence. Open a draft PR within the agreed scope.
+The owner decides each merge separately. Verify the resulting main commit,
+CI and applicable Pages content before recording delivery. Append actual
+results and differences to the approved plan. Reconcile the index and affected
+records. For handover, cite
+[implementation logs](docs/implementation-logs/) and [walkthroughs](docs/walkthroughs/).
+State the next permitted action and outstanding owner decisions.
+
 ## Why the checkout journey
 
 Checkout is the hardest surface on the storefront. It is built on Knockout.js,
