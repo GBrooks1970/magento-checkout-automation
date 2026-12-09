@@ -45,8 +45,9 @@ Version 15 recorded the two LOW candidates against main `d5fb1d4`, CI and Pages 
   - **Repair** updates only the scoped glob override and its resolved minimatch.
     The local audit returned zero findings. Both dry profiles preserved the
     same scenario and step selections. See the [audit policy](dependency-audit-policy.md).
-  - **Acceptance** requires the live Chromium suite, ten populated report
-    files and normal CI gates on the PR and merged revision. Verify Pages,
+  - **PR evidence** from [run 48328285943](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/48328285943)
+    includes 12 passing Chromium scenarios and ten populated report files.
+  - **Acceptance** requires those checks on the final PR and merged revision. Verify Pages,
     record exploratory browser outcomes and refresh PR 74 separately.
     MAG-MAINT-03 and MAG-MAINT-04 remain parked.
 

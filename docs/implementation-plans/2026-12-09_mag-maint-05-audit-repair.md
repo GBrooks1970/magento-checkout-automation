@@ -1,7 +1,7 @@
 ---
 version: 1
 created: 2026-12-09T14:25Z
-updated: 2026-12-09T14:46Z
+updated: 2026-12-09T14:56Z
 project: magento-checkout-automation
 type: implementation-plan
 item: MAG-MAINT-05
@@ -204,3 +204,23 @@ The public backlog and policy retain their established document format.
     run, including the live Chromium suite and report guard. Recheck main,
     exploratory results and deployed reports after the owner's merge decision.
     Keep PR 74 on hold until those checks are complete.
+
+### 9 December 2026 · PR verification and storage correction
+
+  - **Storage correction.** The earlier checks looked for the drive used by
+    a different workstation. The owner identified this host's data location.
+    Docker Desktop settings, the WSL disk and a responding engine confirmed
+    local storage was available. Neither pinned Magento image was cached.
+    No local store was started. Use the verified host location for future
+    checks. The machine mapping stays in private workspace guidance.
+  - **Integration evidence.** [PR 75](https://github.com/GBrooks1970/magento-checkout-automation/pull/75)
+    tested `16450e2` with main `61a0774` as `e6631db` in
+    [run 48328285943](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/48328285943).
+    The audit reported zero findings and all 20 unit tests passed. Image
+    preflight, isolated store startup, readiness and warm-up passed.
+    Chromium passed all 12 scenarios in 1 minute 37.863 seconds elapsed.
+    The guard counted ten populated Serenity files. HTML generation,
+    artefact upload and teardown passed.
+  - **Next decision.** Recheck CI on the final records revision. Deployment
+    and exploratory browsers await main. The owner retains the repair merge.
+    Keep PR 74 unchanged until main and its published output are verified.
