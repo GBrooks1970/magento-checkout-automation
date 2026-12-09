@@ -12,6 +12,57 @@ reader is a hiring manager or technical lead assessing automation-architect
 capability. It is bounded deliberately: one journey, reviewable in roughly
 fifteen minutes.
 
+## Development Workflow
+
+The [audit repair](docs/implementation-plans/2026-12-09_mag-maint-05-audit-repair.md)
+passed its required main checks. MAG-MAINT-03 and MAG-MAINT-04 remain candidates.
+Use the [architecture](docs/architecture.md), [QA strategy](docs/qa-strategy.md),
+[decisions](docs/adr/) and [audit policy](docs/dependency-audit-policy.md).
+
+When starting, resuming or delegating work, answer these questions.
+
+  - **What is current?** Reconcile the [backlog](docs/backlog.md), branch, PRs,
+    checks, latest handover and [plan index](docs/implementation-plans/_index.md).
+    Ask the maintainer for missing evidence. Resolve conflicts before proceeding.
+  - **Is a plan required?** Plan substantive changes, including dependencies and
+    documentation policy. Within existing authority, read-only investigation,
+    planning, meaning-preserving typos, factual status updates and routine records
+    are exempt. Record why an exemption applies. Keep all local checks.
+  - **Who approved this version?** Use the [template](docs/templates/implementation-plan.template.md).
+    Save the design, index it, present it in full and stop for explicit owner
+    approval. Record the decision and commit the approved plan and index before
+    implementation. Keep private evidence with the maintainer.
+  - **May work continue?** Check the item, version, scope, decision and approval
+    commit each time. A worklist or passing build cannot grant approval. Stop on
+    missing, stale, withdrawn or superseded authority. Respect all recorded holds.
+    For material changes link a new version and seek fresh approval. Unattended
+    workers must report the blocker and skip dependent work.
+
+### Project checks
+
+Use the [CI workflow](.github/workflows/ci.yml) for the exact steps and pins.
+
+Run `npm ci` and `npm run verify` for types, units, the policy audit and the
+default and smoke dry runs. A dry run cannot establish checkout behaviour.
+
+Follow [Running the suite](#running-the-suite) on an isolated stack. Check
+Docker storage, image availability and the pinned Compose overlay first.
+Require readiness, the Chromium suite and populated Serenity reports. Check
+that preflight actually enabled the suite. Record Firefox and WebKit results
+separately on main. Both are exploratory. Leave image baking out of routine
+verification. Tear down only the stack created for the check.
+
+### Delivery and handover
+
+Work on a branch. Record the tested revision and every failed, blocked or skipped
+check alongside passing evidence. Open a draft PR within the agreed scope.
+The owner decides each merge separately. Verify the resulting main commit,
+CI and applicable Pages content before recording delivery. Append actual
+results and differences to the approved plan. Reconcile the index and affected
+records. For handover, cite
+[implementation logs](docs/implementation-logs/) and [walkthroughs](docs/walkthroughs/).
+State the next permitted action and outstanding owner decisions.
+
 ## Why the checkout journey
 
 Checkout is the hardest surface on the storefront. It is built on Knockout.js,
@@ -180,7 +231,13 @@ The architectural decisions are recorded as short ADRs in `docs/adr/`:
 
 ## Status
 
-**Maintenance resting point.** MAG-MAINT-01 and MAG-MAINT-02 are resolved. The merged Phase 3 lockfile audited at zero findings. Phase 4 restored WebKit guest sessions in hosted CI. Main run [42717430993](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/42717430993) passed audit, Chromium, Firefox and Pages. WebKit passed 11/12 and remains exploratory. See the [backlog](docs/backlog.md) for the parked limitation.
+**November maintenance baseline.** MAG-MAINT-01 and MAG-MAINT-02 are resolved. The merged Phase 3 lockfile audited at zero findings. Phase 4 restored WebKit guest sessions in hosted CI. Main run [42717430993](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/42717430993) passed audit, Chromium, Firefox and Pages. WebKit passed 11/12 and remains exploratory. See the [backlog](docs/backlog.md) for the parked limitation.
+
+The [9 December repair run](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/48332402863)
+passed the audit, required Chromium and Pages checks. Exploratory Firefox
+passed 12 of 12 and WebKit passed nine of 12. Follow the
+[workflow outcome](docs/implementation-plans/2026-12-08_lifecycle-p7-b2-workflow.md#outcome)
+for subsequent verification.
 
 Backlog items #1–#15 are delivered. The full suite has **12 scenarios, 94 steps** against the
 pre-baked Dockerised Magento 2.4.8 store, including the payment-failure
