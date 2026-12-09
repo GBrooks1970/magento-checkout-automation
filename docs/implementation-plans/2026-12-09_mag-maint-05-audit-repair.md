@@ -1,15 +1,15 @@
 ---
 version: 1
 created: 2026-12-09T14:25Z
-updated: 2026-12-09T14:44Z
+updated: 2026-12-09T14:46Z
 project: magento-checkout-automation
 type: implementation-plan
 item: MAG-MAINT-05
-status: approved
+status: in-progress
 approved: "2026-12-09"
 approved-by: project owner
 merge-authority: owner
-delivered: pending
+delivered: in-progress
 language: en-GB
 ---
 
@@ -171,3 +171,36 @@ the original wording privately.
 ### Planning baseline
 
 Planning only. The candidate exists solely in disposable exports.
+
+### 9 December 2026 · Local verification
+
+Approval commit `d618c56` precedes the repair. Main was `61a0774` and
+PR 74 remained at `f4cfee6`. The two revisions shared the original dependency
+files and audit script. The public plan and index carry the planning stamps.
+The public backlog and policy retain their established document format.
+
+  - **Control.** In a clean main export, `npm ci` succeeded. The valid
+    `npm audit --json` report listed one high and four moderate affected
+    packages. Both the full audit and `npm run audit:ci` exited 1. The gate
+    specifically rejected high severity minimatch.
+  - **Resolution.** With Node 24.21.0 and npm 11.19.1, changed the scoped
+    override and ran `npm install --package-lock-only --ignore-scripts --no-audit`.
+    Only the glob and minimatch lock records changed. Their URLs and SHA-512
+    integrity values matched npm registry metadata. The manifest and lock
+    matched the tested proposal.
+  - **Clean install.** After `npm ci`, `npm ls glob minimatch brace-expansion --all`
+    confirmed Cucumber 12.9.0, glob 14.0.9, minimatch 11.0.12 and
+    brace-expansion 5.0.12. Both audit commands exited 0. The full JSON
+    report listed zero findings. No gate, threshold or exception changed.
+  - **Verification.** In a separate export with the repaired dependency
+    files, a fresh install and `npm run verify` passed. Verification took
+    23.449 seconds. TypeScript passed, all 20 unit tests passed with zero
+    skips, the audit passed and both Cucumber profiles completed discovery.
+    Comparing separate dry-run JSON outputs with main gave identical ordered
+    feature paths, scenario identifiers, names, lines, tags and steps.
+    Default selected 12 scenarios and 94 steps. Smoke selected seven and 43.
+  - **Remaining evidence.** The Docker CLI was available but the designated
+    storage was absent. No local store was started. Require the isolated PR
+    run, including the live Chromium suite and report guard. Recheck main,
+    exploratory results and deployed reports after the owner's merge decision.
+    Keep PR 74 on hold until those checks are complete.
