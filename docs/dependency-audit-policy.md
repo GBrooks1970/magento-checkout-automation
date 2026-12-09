@@ -35,11 +35,13 @@ npm run audit:ci    # -> node scripts/audit-ci.mjs (parses `npm audit --json`)
 
 ## Current state
 
-- **Accepted repair, 2026-11-09 (main run 42541336270):** 0 HIGH/CRITICAL, 3 MODERATE package findings. The pre-repair
-  lockfile had 5 HIGH and 3 MODERATE findings. See `docs/backlog.md` MAG-MAINT-01/02 for delivery
-  status and the remaining glob/minimatch dependency review; a passing HIGH gate is not a
-  zero-vulnerability claim.
-- **0 active exceptions.**
+  - **9 December 2026.** On main at `61a0774`, the original lock produced
+    one high and four moderate affected package entries. The
+    [MAG-MAINT-05 repair](implementation-plans/2026-12-09_mag-maint-05-audit-repair.md#outcome)
+    produced a valid audit with zero findings locally. Verify the merged
+    revision before closing the item.
+  - **Exceptions** remain at zero. The high and critical gate still covers
+    the full dependency tree, including test tools.
 
 ## Temporary exceptions
 
@@ -52,6 +54,18 @@ at review time. There are no active exceptions today.
 
 ## Remediation history
 
+- **9 December 2026, MAG-MAINT-05.** The [high minimatch advisory](https://github.com/advisories/GHSA-cf2h-pxjq-68xw)
+  affects 11.0.5. Updating minimatch alone left four moderate package
+  entries. Moving the existing Cucumber 12.9.0 override from glob 14.0.2
+  to 14.0.9 clears the remaining glob findings. Its declared range admits
+  the locked minimatch 11.0.12 without a global minimatch override.
+  Cucumber declares glob 13.x. A future removal of the override needs
+  compatibility evidence from discovery, live checkout and reports.
+- **9 November 2026, MAG-MAINT-02.** The first scoped glob override cleared
+  the three moderate package entries left by MAG-MAINT-01. The full audit
+  was clean at that time. See the [earlier repair](implementation-plans/2026-11-09_mag-maint-02-phase-3.md).
+- **9 November 2026, MAG-MAINT-01 acceptance.** Main run `42541336270` cleared
+  five high package findings and left three moderate entries for MAG-MAINT-02.
 - **2026-11-08, MAG-MAINT-01:** Axios override **1.18.1 -> 1.21.0**, brace-expansion override
   **^5.0.9 -> 5.0.12**, and resolved follow-redirects **1.16.0 -> 1.16.2** clear the five HIGH
   package findings reproduced by main run `40277606923`. These retain the prior override strategy

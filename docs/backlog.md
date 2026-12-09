@@ -1,5 +1,9 @@
 # Magento Checkout Automation — Backlog
 
+> **9 December 2026.** The owner authorised [MAG-MAINT-05 v1](implementation-plans/2026-12-09_mag-maint-05-audit-repair.md)
+> for the audit failure. Keep workflow PR 74 on hold until the repair passes
+> on main and the published report is verified. Earlier entries below are dated snapshots.
+
 > **Two candidates added 2026-11-11.** MAG-MAINT-03 and MAG-MAINT-04 are LOW candidates from the portfolio test-strategy report. Neither is started or authorised, and the maintenance state below is unchanged.
 
 > **Maintenance complete 2026-11-09.** MAG-MAINT-01 and MAG-MAINT-02 are resolved. WebKit is monitored as exploratory under Item #15.
@@ -23,11 +27,29 @@
 > the engine-portability gap exposed by that matrix. All Items #1–#15 are now resolved; Firefox and
 > WebKit remain non-blocking until the operational promotion evidence recorded under Item #15 exists.**
 
-**Version:** 15, two LOW candidates added (MAG-MAINT-03, MAG-MAINT-04); **2 outstanding, both unauthorised candidates**. MAG-MAINT-01 and MAG-MAINT-02 and all historical Items #1–#15 remain resolved.
-**Last Updated:** 2026-11-11
-**Based on:** accepted main `d5fb1d4`, CI and Pages run `42717430993`, and the zero-finding full audit of the merged Phase 3 lockfile. Historical closure evidence follows unchanged.
+**Version:** 16. Three maintenance items are outstanding. Only MAG-MAINT-05 is authorised.
+**Last Updated:** 2026-12-09
+**Based on:** Main `61a0774`, the failed PR 74 audit and the isolated comparison below.
+Version 15 recorded the two LOW candidates against main `d5fb1d4`, CI and Pages run
+`42717430993` and the clean November audit.
 
 ## Current maintenance items
+
+### MAG-MAINT-05 — Repair the Cucumber dependency audit
+
+  - **Status** is in progress under [version 1](implementation-plans/2026-12-09_mag-maint-05-audit-repair.md#outcome).
+    Separate owner decisions are required for the repair and workflow merges.
+  - **Failure** reproduced on unmodified main. The [PR 74 audit](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/48156477160)
+    rejects a high severity minimatch advisory. Four moderate package entries
+    also appeared. The policy includes test dependencies.
+  - **Repair** updates only the scoped glob override and its resolved minimatch.
+    The local audit returned zero findings. Both dry profiles preserved the
+    same scenario and step selections. See the [audit policy](dependency-audit-policy.md).
+  - **PR evidence** from [run 48328285943](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/48328285943)
+    includes 12 passing Chromium scenarios and ten populated report files.
+  - **Acceptance** requires those checks on the final PR and merged revision. Verify Pages,
+    record exploratory browser outcomes and refresh PR 74 separately.
+    MAG-MAINT-03 and MAG-MAINT-04 remain parked.
 
 ### MAG-MAINT-01: Restore dependency audit and E2E execution
 
@@ -997,7 +1019,7 @@ historical; the score governs the band — e.g. #2 scores 21 = HIGH).
 | HIGH (20–30) | 4 | #1 (27) ✅ done; #2 (21) ✅ DONE (decline module, 12/12 green); #8 (26) ✅ done; #9 (20) ✅ done |
 | MEDIUM (10–19) | 9 | #3 (17) ✅ done; #4 (15) ✅ DONE (badge green, Pages live); #5 (12) ✅ done; #10 (18) ✅ done; #11 (16) ✅ done; #12 (12) ✅ DONE (screenshots, ADR-0007); #13 (11) ✅ DONE 2026-07-17 (trace/video, from 0002); #14 (15) ✅ DONE 2026-07-17 (cross-browser, drift documented, from 0003); #15 (11) ✅ DONE 2026-07-20 (engine-aware waits and live root-cause fixes) |
 | LOW (0–9) | 2 | #6 (8) ✅ done; #7 (7) ✅ done |
-| **Outstanding** | **2** | MAG-MAINT-03 (7) and MAG-MAINT-04 (9): LOW candidates, not authorised. MAG-MAINT-01 and MAG-MAINT-02 resolved. Historical Items #1–#15 remain resolved. Firefox/WebKit remain exploratory under Item #15's existing promotion gate. |
+| **Outstanding** | **3** | MAG-MAINT-05 is authorised and in progress. MAG-MAINT-03 (7) and MAG-MAINT-04 (9): LOW candidates, not authorised. MAG-MAINT-01 and MAG-MAINT-02 resolved. Historical Items #1–#15 remain resolved. Firefox/WebKit remain exploratory under Item #15's existing promotion gate. |
 | Resolved (phases 1–3) | 1 | ~20 hrs completed |
 
 ---
@@ -1008,7 +1030,7 @@ historical; the score governs the band — e.g. #2 scores 21 = HIGH).
 |---|---|---|
 | Commit history shows specs before implementation | ✅ Done | — |
 | ADRs complete with concrete examples | ✅ Done | Item #5 |
-| Green CI badge, demonstrably non-flaky | Required gates accepted: main run `42541336270` at `9b6dd5f` passed audit and Chromium 12/12. WebKit remains non-blocking and failed; no all-browser-green claim. | MAG-MAINT-01 / Item #4 |
+| Green CI badge, demonstrably non-flaky | MAG-MAINT-05 awaits integration checks. November run `42541336270` at `9b6dd5f` passed audit and Chromium 12/12. Exploratory WebKit failed on that run. | MAG-MAINT-05 / MAG-MAINT-01 / Item #4 |
 | Living documentation published (GitHub Pages) | ✅ Done — live at gbrooks1970.github.io/magento-checkout-automation | Item #4 |
 | Gherkin style guide with refactor example | ✅ Done | Item #6 |
 | Quarantine strategy demonstrated (`@deferred`) | ✅ Done — activated & exercised (12/12 green) | Item #2 |
