@@ -1,12 +1,14 @@
 ---
 version: 1
 created: 2026-12-09T14:25Z
-updated: 2026-12-09T14:26Z
+updated: 2026-12-09T14:44Z
 project: magento-checkout-automation
 type: implementation-plan
 item: MAG-MAINT-05
-status: proposed
-approved: in-progress
+status: approved
+approved: "2026-12-09"
+approved-by: project owner
+merge-authority: owner
 delivered: pending
 language: en-GB
 ---
@@ -153,10 +155,19 @@ If workflow adoption alone fails, retain a verified security repair.
 
 ## Owner authorisation
 
-Awaiting explicit approval of MAG-MAINT-05 v1. A full approval accepts all
-four recommendations. Partial approval must identify the permitted subset
-and holds. Stop before implementation.
+The following is the public summary of the decision. The maintainer holds
+the original wording privately.
+
+> On 9 December 2026 the project owner approved MAG-MAINT-05 v1 in full.
+
+  - Apply the two tested dependency changes and update the named records.
+  - Use the existing isolated CI checks when local Docker storage is unavailable.
+  - Publish the scoped repair for review. Refresh PR 74 only after the owner
+    merges the repair and its main checks and published output pass.
+  - The owner decides each merge. Seek new approval for any material revision.
 
 ## Outcome
+
+### Planning baseline
 
 Planning only. The candidate exists solely in disposable exports.
