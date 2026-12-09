@@ -1,8 +1,9 @@
 # Magento Checkout Automation — Backlog
 
-> **9 December 2026.** The owner authorised [MAG-MAINT-05 v1](implementation-plans/2026-12-09_mag-maint-05-audit-repair.md)
-> for the audit failure. Keep workflow PR 74 on hold until the repair passes
-> on main and the published report is verified. Earlier entries below are dated snapshots.
+> **9 December 2026.** Maintenance is complete. The owner authorised the
+> [audit repair](https://github.com/GBrooks1970/magento-checkout-automation/pull/75) first and the [workflow](https://github.com/GBrooks1970/magento-checkout-automation/pull/74) second. Both merges
+> passed the required checks and published reports. The earlier hold is closed.
+> The notices below preserve the history.
 
 > **Two candidates added 2026-11-11.** MAG-MAINT-03 and MAG-MAINT-04 are LOW candidates from the portfolio test-strategy report. Neither is started or authorised, and the maintenance state below is unchanged.
 
@@ -27,9 +28,10 @@
 > the engine-portability gap exposed by that matrix. All Items #1–#15 are now resolved; Firefox and
 > WebKit remain non-blocking until the operational promotion evidence recorded under Item #15 exists.**
 
-**Version:** 16. Three maintenance items are outstanding. Only MAG-MAINT-05 is authorised.
+**Version:** 17. Two low priority candidates remain. Neither is authorised.
 **Last Updated:** 2026-12-09
-**Based on:** Main `61a0774`, the failed PR 74 audit and the isolated comparison below.
+**Based on:** Main `8d48e2e` and the two verified integrations.
+Version 16 held workflow PR 74 after the audit failure on the original lock at `61a0774`.
 Version 15 recorded the two LOW candidates against main `d5fb1d4`, CI and Pages run
 `42717430993` and the clean November audit.
 
@@ -37,8 +39,7 @@ Version 15 recorded the two LOW candidates against main `d5fb1d4`, CI and Pages 
 
 ### MAG-MAINT-05 — Repair the Cucumber dependency audit
 
-  - **Status** is in progress under [version 1](implementation-plans/2026-12-09_mag-maint-05-audit-repair.md#outcome).
-    Separate owner decisions are required for the repair and workflow merges.
+  - **Resolved** on 9 December under [version 1](implementation-plans/2026-12-09_mag-maint-05-audit-repair.md#outcome).
   - **Failure** reproduced on unmodified main. The [PR 74 audit](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/48156477160)
     rejects a high severity minimatch advisory. Four moderate package entries
     also appeared. The policy includes test dependencies.
@@ -47,8 +48,11 @@ Version 15 recorded the two LOW candidates against main `d5fb1d4`, CI and Pages 
     same scenario and step selections. See the [audit policy](dependency-audit-policy.md).
   - **PR evidence** from [run 48328285943](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/48328285943)
     includes 12 passing Chromium scenarios and ten populated report files.
-  - **Acceptance** requires those checks on the final PR and merged revision. Verify Pages,
-    record exploratory browser outcomes and refresh PR 74 separately.
+  - **Acceptance** passed on the final repair PR and [main](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/48332402863).
+    The refreshed workflow and its [main run](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/48335539543) also passed.
+    Both merges cleared the audit, passed 12 Chromium scenarios and produced
+    ten populated Serenity files. Three live pages matched each deployment.
+    See the [workflow outcome](implementation-plans/2026-12-08_lifecycle-p7-b2-workflow.md#outcome).
     MAG-MAINT-03 and MAG-MAINT-04 remain parked.
 
 ### MAG-MAINT-01: Restore dependency audit and E2E execution
@@ -139,6 +143,12 @@ body and expect the named error; no new dependency without a recorded decision; 
 zero findings; `npm run verify` and the required Chromium check are green on the PR and on exact main.
 
 ### Monitor-only: exploratory WebKit
+
+On 9 December WebKit passed 9/12 after the repair and 11/12 after the
+workflow merge. The earlier navigation and quantity failures did not recur.
+The last run timed out waiting for the empty-cart message after clicking
+Delete. November also had a cart removal timeout. The cause remains open.
+Keep monitoring under Item #15. Both runs passed all 12 cases in Firefox.
 
 Phase 4 PR #71 merged at `d5fb1d4`. Main run [42717430993](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/42717430993) passed audit, Chromium, Firefox and Pages. WebKit improved from 0/12 to 11/12, with one cart removal timeout and 11 recovery events. It remains exploratory under Item #15. Further stability work is parked and may be reopened if sustained browser coverage becomes a requirement.
 
@@ -1019,7 +1029,7 @@ historical; the score governs the band — e.g. #2 scores 21 = HIGH).
 | HIGH (20–30) | 4 | #1 (27) ✅ done; #2 (21) ✅ DONE (decline module, 12/12 green); #8 (26) ✅ done; #9 (20) ✅ done |
 | MEDIUM (10–19) | 9 | #3 (17) ✅ done; #4 (15) ✅ DONE (badge green, Pages live); #5 (12) ✅ done; #10 (18) ✅ done; #11 (16) ✅ done; #12 (12) ✅ DONE (screenshots, ADR-0007); #13 (11) ✅ DONE 2026-07-17 (trace/video, from 0002); #14 (15) ✅ DONE 2026-07-17 (cross-browser, drift documented, from 0003); #15 (11) ✅ DONE 2026-07-20 (engine-aware waits and live root-cause fixes) |
 | LOW (0–9) | 2 | #6 (8) ✅ done; #7 (7) ✅ done |
-| **Outstanding** | **3** | MAG-MAINT-05 is authorised and in progress. MAG-MAINT-03 (7) and MAG-MAINT-04 (9): LOW candidates, not authorised. MAG-MAINT-01 and MAG-MAINT-02 resolved. Historical Items #1–#15 remain resolved. Firefox/WebKit remain exploratory under Item #15's existing promotion gate. |
+| **Outstanding** | **2** | MAG-MAINT-03 (7) and MAG-MAINT-04 (9) remain unauthorised LOW candidates. MAG-MAINT-01, MAG-MAINT-02 and MAG-MAINT-05 are resolved. Historical Items #1–#15 remain resolved. Firefox/WebKit remain exploratory under Item #15's existing promotion gate. |
 | Resolved (phases 1–3) | 1 | ~20 hrs completed |
 
 ---
@@ -1030,7 +1040,7 @@ historical; the score governs the band — e.g. #2 scores 21 = HIGH).
 |---|---|---|
 | Commit history shows specs before implementation | ✅ Done | — |
 | ADRs complete with concrete examples | ✅ Done | Item #5 |
-| Green CI badge, demonstrably non-flaky | MAG-MAINT-05 awaits integration checks. November run `42541336270` at `9b6dd5f` passed audit and Chromium 12/12. Exploratory WebKit failed on that run. | MAG-MAINT-05 / MAG-MAINT-01 / Item #4 |
+| Green CI badge, demonstrably non-flaky | Both December merges passed the audit and Chromium 12/12. [Latest main](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/48335539543) includes separate exploratory results. November run `42541336270` at `9b6dd5f` passed audit and Chromium 12/12. Exploratory WebKit failed on that run. | MAG-MAINT-05 / MAG-MAINT-01 / Item #4 |
 | Living documentation published (GitHub Pages) | ✅ Done — live at gbrooks1970.github.io/magento-checkout-automation | Item #4 |
 | Gherkin style guide with refactor example | ✅ Done | Item #6 |
 | Quarantine strategy demonstrated (`@deferred`) | ✅ Done — activated & exercised (12/12 green) | Item #2 |

@@ -1,15 +1,18 @@
 ---
 version: 1
 created: 2026-12-08T20:35Z
-updated: 2026-12-09T15:16Z
+updated: 2026-12-09T15:31Z
 project: magento-checkout-automation
 type: implementation-plan
 item: LIFECYCLE-P7-B2
-status: in-progress
+status: implemented
 approved: "2026-12-08"
 approved-by: project owner
 merge-authority: owner
-delivered: in-progress
+delivered: "2026-12-09"
+delivered-by: Codex under project owner authority
+pull-request: https://github.com/GBrooks1970/magento-checkout-automation/pull/74
+merge-commit: 8d48e2ec18be4ad777ff8b06d0fca569c0a538af
 language: en-GB
 ---
 
@@ -120,3 +123,43 @@ After these checks, main was merged into the workflow branch. Both index
 rows and the original creation time are preserved. Check this refreshed
 diff, run PR gates, then verify the second merge and record delivery
 separately. The two parked maintenance candidates remain unauthorised.
+
+### 9 December 2026 · Workflow accepted
+
+Codex merged [PR 74](https://github.com/GBrooks1970/magento-checkout-automation/pull/74) at 15:22:45 UTC under the owner's ordered
+merge decision. Main `8d48e2e` has the reviewed tree from `8b220be`. Only the
+README, template, plan and index differ from the verified repair.
+
+  - **PR checks.** The [refreshed run](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/48334303954)
+    passed the audit and all 20 units. Chromium passed 12/12 in 1 minute
+    29.960 seconds. Deployment and exploratory browsers ran on main.
+    The earlier failed audit remains in the history above.
+  - **Main checks.** [Run 48335539543](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/48335539543) found zero vulnerabilities and
+    passed all 20 units and 12 required Chromium cases. Chromium took
+    1 minute 54.535 seconds on main. Both runs passed image preflight,
+    isolated readiness, warm-up, the ten-file report guard, rendering,
+    upload and teardown.
+  - **Exploratory browsers.** Firefox passed 12/12. WebKit passed 11/12.
+    The three earlier failures did not recur. After the test clicked Delete,
+    the empty-cart message did not appear within 45 seconds. A similar
+    cart removal timeout occurred in November. The cause remains uncertain.
+    The WebKit job failed. Its report guard and teardown passed. The
+    exploratory policy allowed the workflow to pass. Only Chromium
+    uploads the published report.
+  - **Publication.** Deployment `8414114123` identified the workflow merge.
+    The [live index](https://gbrooks1970.github.io/magento-checkout-automation/)
+    and two linked pages returned HTTP 200 and matched artefact `16302276530`
+    byte for byte. The index showed 12 passing cases across four features.
+  - **Local checks.** Fresh exports of the refreshed branch and merge passed
+    `npm ci`, both audit checks and `npm run verify` (25.063 and 26.066
+    seconds respectively for verification). Both matched the original
+    default 12 scenarios and 94 steps and smoke seven scenarios and 43 steps,
+    including tags and order.
+  - **Standalone use.** On each export 35 references resolved with exact
+    spelling. Removing the heading and breaking the index link each failed
+    the check. Both repairs passed. The original proposal and replacement
+    exercise used disposable fixtures and manual review. No independent
+    agent exercise ran. The approved designs and earlier records are intact.
+
+The project returns to rest. Review these records separately. Keep the
+two candidates parked and monitor WebKit under the existing policy.
