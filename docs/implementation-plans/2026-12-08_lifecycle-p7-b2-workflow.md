@@ -1,11 +1,11 @@
 ---
 version: 1
 created: 2026-12-08T20:35Z
-updated: 2026-12-08T20:39Z
+updated: 2026-12-09T15:16Z
 project: magento-checkout-automation
 type: implementation-plan
 item: LIFECYCLE-P7-B2
-status: blocked
+status: in-progress
 approved: "2026-12-08"
 approved-by: project owner
 merge-authority: owner
@@ -87,3 +87,36 @@ and seven smoke scenarios. No dependency or audit rule changed.
 
 Docker was unavailable locally. Check actual CI execution and hold delivery
 for the audit, stack, owner merge decision and main evidence.
+
+### 9 December 2026 · Audit hold cleared
+
+The owner authorised merging the repair first and this workflow second,
+subject to the approved checks. The maintainer holds the original decision.
+The first merge integrated [PR 75](https://github.com/GBrooks1970/magento-checkout-automation/pull/75)
+at 15:07:50 UTC as `9bfb866`. The [repair plan](2026-12-09_mag-maint-05-audit-repair.md)
+records the scoped dependency change. The earlier local Docker observation
+used the wrong host path. The engine and storage were available. The live
+checks ran in the isolated CI store.
+
+  - **Local verification.** A clean export of the merge passed the locked
+    install, full audit with zero findings, policy audit and verification.
+    All 20 units passed. Default and smoke matched the original selections
+    of 12 and seven scenarios respectively.
+  - **Main.** [Run 48332402863](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/48332402863)
+    passed the required audit and Chromium checks, the ten-file report
+    guard, rendering, upload, teardown and deployment. Chromium and
+    exploratory Firefox each passed 12 of 12.
+  - **WebKit.** Nine of 12 passed. Two product navigations were compromised
+    by an internal browser error and a timeout. One quantity input timed out.
+    The [previous main run](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/43091976150)
+    had one internal navigation error and 11 passes. The affected scenarios
+    differ. Discovery and step text are unchanged. Cause remains uncertain.
+    Record the next observation under the existing exploratory policy.
+  - **Publication.** Deployment `8413672422` points to the repair merge.
+    The live index and two linked reports returned HTTP 200 and matched
+    artefact `16300277486` byte for byte.
+
+After these checks, main was merged into the workflow branch. Both index
+rows and the original creation time are preserved. Check this refreshed
+diff, run PR gates, then verify the second merge and record delivery
+separately. The two parked maintenance candidates remain unauthorised.

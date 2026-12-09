@@ -14,7 +14,8 @@ fifteen minutes.
 
 ## Development Workflow
 
-Maintenance is complete. MAG-MAINT-03 and MAG-MAINT-04 remain candidates.
+The [audit repair](docs/implementation-plans/2026-12-09_mag-maint-05-audit-repair.md)
+passed its required main checks. MAG-MAINT-03 and MAG-MAINT-04 remain candidates.
 Use the [architecture](docs/architecture.md), [QA strategy](docs/qa-strategy.md),
 [decisions](docs/adr/) and [audit policy](docs/dependency-audit-policy.md).
 
@@ -230,7 +231,13 @@ The architectural decisions are recorded as short ADRs in `docs/adr/`:
 
 ## Status
 
-**Maintenance resting point.** MAG-MAINT-01 and MAG-MAINT-02 are resolved. The merged Phase 3 lockfile audited at zero findings. Phase 4 restored WebKit guest sessions in hosted CI. Main run [42717430993](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/42717430993) passed audit, Chromium, Firefox and Pages. WebKit passed 11/12 and remains exploratory. See the [backlog](docs/backlog.md) for the parked limitation.
+**November maintenance baseline.** MAG-MAINT-01 and MAG-MAINT-02 are resolved. The merged Phase 3 lockfile audited at zero findings. Phase 4 restored WebKit guest sessions in hosted CI. Main run [42717430993](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/42717430993) passed audit, Chromium, Firefox and Pages. WebKit passed 11/12 and remains exploratory. See the [backlog](docs/backlog.md) for the parked limitation.
+
+The [9 December repair run](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/48332402863)
+passed the audit, required Chromium and Pages checks. Exploratory Firefox
+passed 12 of 12 and WebKit passed nine of 12. Follow the
+[workflow outcome](docs/implementation-plans/2026-12-08_lifecycle-p7-b2-workflow.md#outcome)
+for subsequent verification.
 
 Backlog items #1–#15 are delivered. The full suite has **12 scenarios, 94 steps** against the
 pre-baked Dockerised Magento 2.4.8 store, including the payment-failure

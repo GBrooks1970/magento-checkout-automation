@@ -1,7 +1,7 @@
 ---
-version: 5
+version: 6
 created: 2026-11-08T21:59Z
-updated: 2026-12-08T20:39Z
+updated: 2026-12-09T15:16Z
 project: magento-checkout-automation
 type: implementation-plan-index
 language: en-GB
@@ -11,7 +11,8 @@ language: en-GB
 
 | Date | Item | Plan | State |
 |---|---|---|---|
-| 2026-12-08 | LIFECYCLE-P7-B2 | [Development workflow v1](2026-12-08_lifecycle-p7-b2-workflow.md) | blocked. Approved by the project owner on 2026-12-08. Delivery in-progress. |
+| 2026-12-09 | MAG-MAINT-05 | [Repair the dependency audit v1](2026-12-09_mag-maint-05-audit-repair.md) | in-progress. Approved 2026-12-09. [Repair 75](https://github.com/GBrooks1970/magento-checkout-automation/pull/75) merged and verified. Workflow refresh and delivery records remain. |
+| 2026-12-08 | LIFECYCLE-P7-B2 | [Development workflow v1](2026-12-08_lifecycle-p7-b2-workflow.md) | in-progress. Approved 2026-12-08. The owner authorised integration after the repair. Verify the refreshed PR, main and Pages before delivery. |
 | 2026-11-08 | MAG-MAINT-01 | [CI recovery v1](2026-11-08_mag-maint-01-ci-recovery.md) | Preserved; phase boundary superseded by v2 |
 | 2026-11-08 | MAG-MAINT-01 | [Phased CI recovery v2](2026-11-08_mag-maint-01-ci-recovery_v2.md) | Phase 1 authorised only; stop before Phase 2 |
 | 2026-11-09 | MAG-MAINT-01 | [Phase 2 acceptance](2026-11-09_mag-maint-01-phase-2.md) | Owner authorised Phase 2; stop before Phase 3 |
