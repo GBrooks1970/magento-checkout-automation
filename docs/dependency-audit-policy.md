@@ -38,8 +38,9 @@ npm run audit:ci    # -> node scripts/audit-ci.mjs (parses `npm audit --json`)
   - **9 December 2026.** On main at `61a0774`, the original lock produced
     one high and four moderate affected package entries. The
     [MAG-MAINT-05 repair](implementation-plans/2026-12-09_mag-maint-05-audit-repair.md#outcome)
-    produced a valid audit with zero findings locally. Verify the merged
-    revision before closing the item.
+    cleared all five entries. The [repair merge](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/48332402863) and the
+    [workflow merge](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/48335539543) both passed the audit with zero findings.
+    A fresh locked install at `8d48e2e` confirmed the result locally.
   - **Exceptions** remain at zero. The high and critical gate still covers
     the full dependency tree, including test tools.
 

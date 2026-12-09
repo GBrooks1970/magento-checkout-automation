@@ -1,15 +1,18 @@
 ---
 version: 1
 created: 2026-12-09T14:25Z
-updated: 2026-12-09T14:56Z
+updated: 2026-12-09T15:31Z
 project: magento-checkout-automation
 type: implementation-plan
 item: MAG-MAINT-05
-status: in-progress
+status: implemented
 approved: "2026-12-09"
 approved-by: project owner
 merge-authority: owner
-delivered: in-progress
+delivered: "2026-12-09"
+delivered-by: Codex under project owner authority
+pull-request: https://github.com/GBrooks1970/magento-checkout-automation/pull/75
+merge-commit: 9bfb866a34390f102bc8ca888ce19825740adfce
 language: en-GB
 ---
 
@@ -224,3 +227,27 @@ The public backlog and policy retain their established document format.
   - **Next decision.** Recheck CI on the final records revision. Deployment
     and exploratory browsers await main. The owner retains the repair merge.
     Keep PR 74 unchanged until main and its published output are verified.
+
+### 9 December 2026 · Repair accepted
+
+The owner authorised both merges in order. Codex merged the repair at
+15:07:50 UTC. The workflow stayed on hold until the main checks and
+published report had been verified.
+
+  - [Final PR run](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/48329984020) tested `d4d904d`.
+    The audit found no vulnerabilities. All 20 units and all 12 Chromium
+    scenarios passed. Deployment and exploratory browsers apply on main.
+  - [Main run](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/48332402863) tested `9bfb866`. Both runs passed image preflight,
+    isolated startup, readiness, warm-up, the ten-file Serenity guard,
+    rendering, upload and teardown. Main passed the audit and all 20 units.
+    Chromium passed 12/12 in 1 minute 32.020 seconds.
+  - A clean main export passed the locked install and both audit checks.
+    `npm run verify` passed in 34.443 seconds. Discovery matched the
+    original selections. The policy has no exceptions.
+  - Firefox passed 12/12. WebKit passed 9/12. See the
+    [workflow comparison](2026-12-08_lifecycle-p7-b2-workflow.md#outcome)
+    for the failures and the next observation. Both browsers remain exploratory.
+  - Pages deployment `8413672422` identified this merge. The live index and
+    two linked reports returned HTTP 200 and matched artefact `16300277486`
+    byte for byte. [Workflow 74](https://github.com/GBrooks1970/magento-checkout-automation/pull/74) then passed its own checks and
+    merged as `8d48e2e`. Maintenance is complete. The two candidates stay parked.
