@@ -5,6 +5,8 @@
 > passed the required checks and published reports. The earlier hold is closed.
 > The notices below preserve the history.
 
+> **One candidate added 2026-12-12.** MAG-MAINT-06 is a LOW candidate from the portfolio verdict-script survey (P-15). It is not started or authorised, and the maintenance state below is unchanged.
+
 > **Two candidates added 2026-11-11.** MAG-MAINT-03 and MAG-MAINT-04 are LOW candidates from the portfolio test-strategy report. Neither is started or authorised, and the maintenance state below is unchanged.
 
 > **Maintenance complete 2026-11-09.** MAG-MAINT-01 and MAG-MAINT-02 are resolved. WebKit is monitored as exploratory under Item #15.
@@ -28,9 +30,11 @@
 > the engine-portability gap exposed by that matrix. All Items #1–#15 are now resolved; Firefox and
 > WebKit remain non-blocking until the operational promotion evidence recorded under Item #15 exists.**
 
-**Version:** 17. Two low priority candidates remain. Neither is authorised.
-**Last Updated:** 2026-12-09
-**Based on:** Main `8d48e2e` and the two verified integrations.
+**Version:** 18. Three low priority candidates remain. None is authorised.
+**Last Updated:** 2026-12-12
+**Based on:** Main `aee8856`.
+Version 18 added MAG-MAINT-06 from the portfolio verdict-script survey.
+Version 17 was based on main `8d48e2e` and the two verified integrations.
 Version 16 held workflow PR 74 after the audit failure on the original lock at `61a0774`.
 Version 15 recorded the two LOW candidates against main `d5fb1d4`, CI and Pages run
 `42717430993` and the clean November audit.
@@ -141,6 +145,25 @@ and the shape received. Prefer hand-written type guards to a new dependency; set
 **Acceptance:** each of the three responses is validated before use; unit tests feed each a malformed
 body and expect the named error; no new dependency without a recorded decision; full audit stays at
 zero findings; `npm run verify` and the required Chromium check are green on the PR and on exact main.
+
+### MAG-MAINT-06: Decide how the audit gate treats an unusable report
+
+**Priority:** LOW (score 6: breakage 2 + impact 2 + maintenance 2).
+**Status:** Candidate, added 2026-12-12. Not started and not authorised. It needs an implementation plan and owner approval first.
+**Provenance:** Portfolio verdict-script survey (P-15), [section 2.1](https://github.com/GBrooks1970/test-automation-portfolio/blob/main/portfolio-docs/PORTFOLIO_VERDICT_SCRIPT_NEGATIVE_CONTROLS_SURVEY_2026-12-12.md#21-gates-found-to-pass-on-empty-or-missing-input), read at main `aee8856`.
+
+`scripts/audit-ci.mjs` (`npm run audit:ci`, the CI "Dependency audit gate") passes when `npm audit --json`
+gives no usable report after its retries. Its header says this is deliberate: an unreachable advisory
+database is not taken as proof of a vulnerable dependency, so it warns and exits 0. The result is that
+the gate can be green without having read any advisories, and no test shows any of its outcomes.
+
+Proposed, for the owner to choose: either keep the outage pass, record the decision and add a test that
+the warning is printed; or fail after the retries and let a re-run clear a genuine outage. In both
+cases, add tests that feed the parser an empty string, non-JSON and a report with one high advisory.
+
+**Acceptance:** the chosen behaviour is recorded; a test feeds the gate an empty and an unparseable
+report and shows the chosen outcome, and a test shows one high advisory fails; required audit and
+Chromium checks are green on the PR and on exact main.
 
 ### Monitor-only: exploratory WebKit
 
@@ -1029,7 +1052,7 @@ historical; the score governs the band — e.g. #2 scores 21 = HIGH).
 | HIGH (20–30) | 4 | #1 (27) ✅ done; #2 (21) ✅ DONE (decline module, 12/12 green); #8 (26) ✅ done; #9 (20) ✅ done |
 | MEDIUM (10–19) | 9 | #3 (17) ✅ done; #4 (15) ✅ DONE (badge green, Pages live); #5 (12) ✅ done; #10 (18) ✅ done; #11 (16) ✅ done; #12 (12) ✅ DONE (screenshots, ADR-0007); #13 (11) ✅ DONE 2026-07-17 (trace/video, from 0002); #14 (15) ✅ DONE 2026-07-17 (cross-browser, drift documented, from 0003); #15 (11) ✅ DONE 2026-07-20 (engine-aware waits and live root-cause fixes) |
 | LOW (0–9) | 2 | #6 (8) ✅ done; #7 (7) ✅ done |
-| **Outstanding** | **2** | MAG-MAINT-03 (7) and MAG-MAINT-04 (9) remain unauthorised LOW candidates. MAG-MAINT-01, MAG-MAINT-02 and MAG-MAINT-05 are resolved. Historical Items #1–#15 remain resolved. Firefox/WebKit remain exploratory under Item #15's existing promotion gate. |
+| **Outstanding** | **3** | MAG-MAINT-03 (7), MAG-MAINT-04 (9) and MAG-MAINT-06 (6) remain unauthorised LOW candidates. MAG-MAINT-01, MAG-MAINT-02 and MAG-MAINT-05 are resolved. Historical Items #1–#15 remain resolved. Firefox/WebKit remain exploratory under Item #15's existing promotion gate. |
 | Resolved (phases 1–3) | 1 | ~20 hrs completed |
 
 ---
