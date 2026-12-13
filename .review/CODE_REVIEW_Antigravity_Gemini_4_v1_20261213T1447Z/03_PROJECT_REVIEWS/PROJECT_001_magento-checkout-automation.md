@@ -1,0 +1,64 @@
+# Project Review: magento-checkout-automation
+
+[<- Back to Index](../00_CODE_REVIEW_Antigravity_Gemini_4_v1_20261213T1447Z.md) | [Next: Cross-Project Analysis ->](../04_CROSS_PROJECT_ANALYSIS.md)
+
+**Reviewer:** AI assistant (Antigravity Gemini 4)
+**Date:** 2026-12-13T14:47Z
+**Reviewed Commit:** `main` @ `fa88bb1`
+**Stack:** TypeScript 5.9.3, Serenity/JS 3.43.2, Playwright 1.60.0, Cucumber 12.9.0, Node `node:test`, Magento 2.4.8 (PHP 8.4 / MariaDB 11.4 / Valkey 8.1 / OpenSearch 3 / RabbitMQ 4.2), Docker Compose, GitHub Actions
+
+---
+
+## Core Review Assessment
+
+- **Architecture and Screenplay design:** The repository implements a clean, idiomatic Serenity/JS Screenplay suite structured across [src/interactions/](src/interactions/CheckoutPage.ts), [src/tasks/](src/tasks/ProvideShippingDetails.ts), [src/questions/](src/questions/CartTotalQuantity.ts), [src/config/](src/config/wait-durations.ts), [src/hooks/](src/hooks/browser.hooks.ts), [src/api/](src/api/MagentoApiClient.ts), and [src/step-definitions/](src/step-definitions/checkout.steps.ts). Pure policy decisions have been thoughtfully factored into `src/config/` for unit testing. The main architectural blemishes are Screenplay layer leaks where [src/step-definitions/background.steps.ts](src/step-definitions/background.steps.ts) (lines 30-38) calls three raw `fetch()` functions directly, [src/step-definitions/cart.steps.ts](src/step-definitions/cart.steps.ts) (lines 30-60) inlines an `Interaction` and multi-step orchestration, and [src/tasks/RemoveFromCart.ts](src/tasks/RemoveFromCart.ts) (lines 8-18) reaches into Playwright's native page directly from the task layer.
+- **Executable specifications and test coverage:** The four Gherkin feature files in [features/](features/_manifest.md) define 12 active scenarios (94 steps) in crisp, declarative, currency-agnostic business prose: `cart-management.feature` (4), `checkout-validation.feature` (2), `guest-checkout.feature` (5 via 2 scenarios + 3-row outline), and `payment-failure.feature` (1). The `smoke` profile (`not @deferred and not @placesOrder and not @usesDeclineModule`) selects 7 non-ordering scenarios (43 steps) and honestly documents that it mutates cart/session state. Complementing E2E coverage, [test/unit/](test/unit/_all.ts) runs 20 fast deterministic `node:test` checks across 11 suites; however, `scripts/audit-ci.mjs`, the inline CI verdict checks, `MagentoApiClient`, and the two PHP fixture modules have zero automated unit tests.
+- **Runtime lifecycle, isolation, waits, and stability:** [src/hooks/browser.hooks.ts](src/hooks/browser.hooks.ts) launches the selected Playwright engine once in `BeforeAll`, resets web storage, navigates to `about:blank` (aborting in-flight `Set-Cookie: PHPSESSID` responses), and clears cookies in `Before` for the default path, while offering an isolated per-scenario `BrowserContext` + `Page` path when `TRACE=on-failure`. [src/config/wait-durations.ts](src/config/wait-durations.ts) replaces scattered literals with semantic engine-aware tiers (Chromium/Firefox/WebKit). Remaining stability concerns are the stale pre-reload `CartPage.subtotal` wait in [src/tasks/UpdateCartQuantity.ts](src/tasks/UpdateCartQuantity.ts) (line 19), the hardcoded `emptyCartMessage` wait in [src/tasks/RemoveFromCart.ts](src/tasks/RemoveFromCart.ts) (line 30, where WebKit timed out after 45 s in November and December), the double `page.goto` in [src/interactions/StabiliseCheckoutRoute.ts](src/interactions/StabiliseCheckoutRoute.ts) (lines 36-50), and missing `try/finally` cleanup in the `TRACE=on-failure` `After` hook (lines 197-205).
+- **Data setup, API/auth assumptions, and Magento test fixtures:** Product preconditions use `CallAnApi` (`MagentoApi.verifyProductIsAvailable`), while guest-cart seeding combines three raw `fetch()` calls (`skuForProduct`, `createGuestCart`, `addItemToGuestCart`) with browser-driven session binding via [app/code/Portfolio/CartSeed/Controller/Cart/Adopt.php](app/code/Portfolio/CartSeed/Controller/Cart/Adopt.php). Admin token minting safely restricts default `admin`/`Password123!` credentials to localhost via [src/config/target-host.ts](src/config/target-host.ts) and clearly documents the Magento 2.4.x mandatory-2FA disablement required on test targets. Key gaps are the lack of runtime response-shape checks (`MAG-MAINT-04`), missing `fetch()` timeouts, unnormalised `BASE_URL` trailing slashes, and [src/tasks/AdoptSeededCart.ts](src/tasks/AdoptSeededCart.ts) ignoring `/cartseed/cart/adopt`'s HTTP status and `{"ok": true}` response. Both PHP modules ([Portfolio_DeclinePayment](app/code/Portfolio/DeclinePayment/etc/config.xml) and [Portfolio_CartSeed](app/code/Portfolio/CartSeed/etc/config.xml)) default cleanly to `active = 0`.
+- **CI, infrastructure, and local reproducibility:** [.github/workflows/bake.yml](.github/workflows/bake.yml) and [.github/workflows/ci.yml](.github/workflows/ci.yml) implement an effective bake-once/pull-many GHCR architecture with SHA-pinned Actions, `:tag@sha256:` GHCR pins, a 10-document Serenity JSON count guard (`SERENITY_EXPECTED_SCENARIOS`), and serialised GitHub Pages deployments (`concurrency: group: pages`). Key weaknesses are that CI's fast `audit` job omits `tsc --noEmit` and Cucumber dry-runs, the loopback check verifies only one `host_ip: 127.0.0.1` match rather than all published ports, `deploy-pages` lacks a guard on Chromium's `serenity-guard` output, Node floats via `engines.node: ">=20"`, four sidecar images in [docker-compose.yml](docker-compose.yml) use mutable tags, local `docs/reports/` accumulates stale/dry-run artefacts indefinitely (1,712 files / 55.24 MB observed), and CI's `magento.test` WebKit workaround is undocumented for local execution.
+- **Documentation quality and backlog alignment:** Documentation depth is far above typical automation repositories (seven ADRs, Gherkin refactor guide, admin-token guide, Docker setup runbook, audit policy, implementation plans, walkthroughs, and verification receipts). However, sustained maintenance through December 2026 left noticeable drift against canonical [docs/backlog.md](docs/backlog.md) v19: [README.md](README.md) lists 2 candidates instead of 5 and omits run `48335539543`; [docs/qa-strategy.md](docs/qa-strategy.md) prescribes a broken single-feature CLI command and outdated gates/tracker; [docs/screenplay-guide.md](docs/screenplay-guide.md) and [docs/architecture.md](docs/architecture.md) misdescribe `CartItemCount()` and `CartTotalQuantity()`; [CHANGELOG.md](CHANGELOG.md) stops at 2026-07-20; and [docs/dependency-audit-policy.md](docs/dependency-audit-policy.md) (line 83) misnames Playwright as "Cypress".
+
+---
+
+## Deferred, Quarantined, and Planned-but-Unimplemented Coverage
+
+| Category | Backlog / Planning Source | Current Repository Reality | Assessment |
+|---|---|---|---|
+| Quarantined (`@deferred`) scenarios | [docs/backlog.md](docs/backlog.md) Item #2; [cucumber.js](cucumber.js) lines 22, 44 | **0 scenarios** carry `@deferred`; `payment-failure.feature` is active and tagged `@usesDeclineModule` | Honest and complete. Quarantine filter `not @deferred` remains active in both profiles as the single standard mechanism. |
+| Planned proposals `0001`-`0003` | [docs/planning/README.md](docs/planning/README.md) lines 55-57 | All three implemented (`#12` screenshots, `#13` trace/video, `#14` cross-browser matrix) | Delivered in code, but `docs/planning/README.md` and `docs/planning/proposals/README.md` still show `0002` and `0003` as `Accepted (sketch)` instead of `Done`. |
+| Planned proposals `0004`-`0007` | [docs/planning/proposals/](docs/planning/proposals/README.md) lines 25-28 | Unimplemented sketches: accessibility smoke checks (`0004`), visual regression (`0005`), scheduled freshness watch (`0006`, partially realised by weekly cron in `ci.yml`), performance budget (`0007`) | Clearly labelled as `Proposed` sketches; no false claims of implementation. |
+| Unauthorised maintenance candidates | [docs/backlog.md](docs/backlog.md) v19 (lines 112-194, 1083) | **5 open unauthorised candidates:** `MAG-MAINT-07` (MEDIUM, score 10), `MAG-MAINT-04` (LOW, 9), `MAG-MAINT-03` (LOW, 7), `MAG-MAINT-06` (LOW, 6), `MAG-MAINT-08` (LOW, 4) | Accurately scoped in `docs/backlog.md` v19, but `README.md` (lines 17-18) still names only `MAG-MAINT-03` and `MAG-MAINT-04`. |
+| Exploratory Firefox / WebKit promotion | [docs/backlog.md](docs/backlog.md) Item #15 & lines 196-205; [docs/qa-strategy.md](docs/qa-strategy.md) lines 108-126 | Both remain `continue-on-error: true` on `main`/`schedule`/`workflow_dispatch`. Firefox passed 12/12 in Nov/Dec runs; WebKit passed 11/12 (45 s cart-removal timeout) | Honest non-blocking policy, though `docs/qa-strategy.md`'s promotion tracker has not been refreshed since `2026-08-03`, and WebKit cannot earn 0-recovery eligibility while `needsBootstrapReload('webkit')` is unconditionally `true`. |
+
+---
+
+## Dependency, Security, and Licence Pass
+
+- **Lockfile and vulnerability audit:** [package-lock.json](package-lock.json) (`lockfileVersion: 3`) is committed and consistent with [package.json](package.json). Live Docker-free `npm audit` and `npm run audit:ci` on `main` @ `fa88bb1` both returned **0 vulnerabilities** (0 critical, 0 high, 0 moderate, 0 low). No CVEs were fabricated or unverified.
+- **Overrides and dependency currency:** `npm outdated` flagged 13 direct devDependencies behind latest (see [Annex: Metrics](../ANNEX/METRICS.md#outdated-direct-dependencies-npm-outdated)). Zero vulnerabilities are currently open, but keeping the tree clean relies on three `overrides` (`axios: "1.21.0"`, `brace-expansion: "5.0.12"`, and cross-major `@cucumber/cucumber@12.9.0 -> glob: "14.0.9"` resolving `minimatch@11.0.12`).
+- **Secrets and credential hygiene:** Automated `git grep` scan found zero committed tokens, private keys, or cloud credentials. `auth.json` and `.env` are gitignored ([.gitignore](.gitignore) lines 26-30), and [bake.yml](.github/workflows/bake.yml) (line 253) deletes `/var/www/html/auth.json` prior to exporting the store-app image. Disposable local credentials (`admin`/`Password123!`) are clearly labelled and restricted to localhost by [src/config/target-host.ts](src/config/target-host.ts).
+- **Injection and unsafe-input surfaces:**
+  - [src/interactions/CartPage.ts](src/interactions/CartPage.ts) (lines 34, 44): unescaped `productName` interpolation inside CSS attribute selectors (low risk today given repository-controlled Gherkin inputs, worth escaping).
+  - [app/code/Portfolio/CartSeed/Controller/Cart/Adopt.php](app/code/Portfolio/CartSeed/Controller/Cart/Adopt.php) (lines 71-93): intentional state-mutating `GET` endpoint allowing session quote adoption; safely mitigated by `cartseed/general/active = 0` default, loopback-only Compose port binding, and `MaskedQuoteIdToQuoteIdInterface` lookup.
+  - [scripts/audit-ci.mjs](scripts/audit-ci.mjs) (line 36): uses `spawnSync('npm', ['audit', '--json'], { shell: true })` with fixed literal arguments (no user-controlled input, so no command-injection surface, though worth documenting/keeping static).
+- **Licence:** Declared consistently as **MIT** across [LICENSE](LICENSE) (Copyright (c) 2026 Gary Brooks), [package.json](package.json) (line 5), [package-lock.json](package-lock.json) (line 10), and [README.md](README.md) (lines 265-271, properly bounding MIT coverage to original automation code, fixtures, and documentation while noting third-party and Magento terms).
+
+---
+
+## Strengths and Weaknesses Summary
+
+### Strengths
+- Self-contained, secret-free CI using pre-baked, digest-pinned GHCR Magento images and deterministic PHP test fixtures.
+- Declarative, business-readable Gherkin specifications with strict Screenplay decomposition across UI flows.
+- Zero-vulnerability audit posture (`npm audit` = 0) with clear exception governance and SHA-pinned GitHub Actions.
+- Transparent, evidence-backed engineering logs, ADRs, and non-flaky operational lessons (single stdout formatter, `about:blank` cookie-race isolation, engine-aware wait tiers).
+
+### Weaknesses
+- CI fast-check job skips `tsc --noEmit` and Cucumber dry-runs, and verdict scripts (`audit-ci.mjs`, preflight, Serenity JSON guard, loopback check) lack negative-control unit tests and fail-closed precision.
+- Subtle timing/oracle weaknesses in `UpdateCartQuantity`, `RemoveFromCart`, `validation.steps.ts`, `checkout.steps.ts`, and `AdoptSeededCart`.
+- Unpinned CI Node major (`>=20`), mutable sidecar container tags, and 13 outdated devDependencies bridged by three overrides.
+- Local `docs/reports/` accumulation (1,712 files / 55.24 MB) and multi-document drift against `docs/backlog.md` v19.
+
+---
+
+[<- Previous: Risks and Issues](../02_RISKS_AND_ISSUES.md) | [Back to Index](../00_CODE_REVIEW_Antigravity_Gemini_4_v1_20261213T1447Z.md) | [Next: Cross-Project Analysis ->](../04_CROSS_PROJECT_ANALYSIS.md)
