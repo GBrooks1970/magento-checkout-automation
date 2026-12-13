@@ -5,6 +5,8 @@
 > passed the required checks and published reports. The earlier hold is closed.
 > The notices below preserve the history.
 
+> **Two candidates added 2026-12-13.** MAG-MAINT-07 (MEDIUM) and MAG-MAINT-08 (LOW) come from P-15 batch 2 of the portfolio verdict-script survey. Neither is started or authorised, and the maintenance state below is unchanged.
+
 > **One candidate added 2026-12-12.** MAG-MAINT-06 is a LOW candidate from the portfolio verdict-script survey (P-15). It is not started or authorised, and the maintenance state below is unchanged.
 
 > **Two candidates added 2026-11-11.** MAG-MAINT-03 and MAG-MAINT-04 are LOW candidates from the portfolio test-strategy report. Neither is started or authorised, and the maintenance state below is unchanged.
@@ -30,9 +32,10 @@
 > the engine-portability gap exposed by that matrix. All Items #1–#15 are now resolved; Firefox and
 > WebKit remain non-blocking until the operational promotion evidence recorded under Item #15 exists.**
 
-**Version:** 18. Three low priority candidates remain. None is authorised.
-**Last Updated:** 2026-12-12
-**Based on:** Main `aee8856`.
+**Version:** 19. Five candidates remain: one medium and four low priority. None is authorised.
+**Last Updated:** 2026-12-13
+**Based on:** Main `c94a664`.
+Version 19 added MAG-MAINT-07 and MAG-MAINT-08 from P-15 batch 2.
 Version 18 added MAG-MAINT-06 from the portfolio verdict-script survey.
 Version 17 was based on main `8d48e2e` and the two verified integrations.
 Version 16 held workflow PR 74 after the audit failure on the original lock at `61a0774`.
@@ -164,6 +167,31 @@ cases, add tests that feed the parser an empty string, non-JSON and a report wit
 **Acceptance:** the chosen behaviour is recorded; a test feeds the gate an empty and an unparseable
 report and shows the chosen outcome, and a test shows one high advisory fails; required audit and
 Chromium checks are green on the PR and on exact main.
+
+### MAG-MAINT-07: Prove the image and report-count guards fail on bad input
+
+**Priority:** MEDIUM (score 10: breakage 4 + impact 4 + maintenance 2).
+**Status:** Candidate, added 2026-12-13. Not started and not authorised. It needs an implementation plan and owner approval first.
+**Provenance:** Portfolio verdict-script survey (P-15), read at `aee8856` and re-checked at `c94a664`, routed under the owner-approved [batch 2 plan](https://github.com/GBrooks1970/test-automation-portfolio/blob/main/docs/implementation-plans/2026-12-12_p15-phase1-batch2-sort-remaining-rows.md).
+
+Two inline CI steps decide whether the end-to-end evidence is real, and neither has ever been run against bad input:
+
+- **"Guard — Serenity JSON must evidence the expected scenario count" (MAG-C09).** It exits 1 when there is no non-empty JSON or the count differs from the expected scenarios, and it also gates render and deploy. This guard exists because the published report was an empty shell from go-live. Its empty, missing and short cases are coded but never exercised.
+- **"Check whether pre-baked GHCR images exist".** It exits 1 unless there are exactly two digest-pinned `ghcr` references, and its output can skip the test job. A wrong answer here could leave the run green without running the tests.
+
+Suggested: move each step's logic into a small script, keep the workflow calling it, and add tests that feed it an empty folder, a missing folder, a short count and a malformed reference.
+
+**Acceptance:** each guard fails on each bad input in a test; required checks are green on the PR and on exact main.
+
+### MAG-MAINT-08: Test the loopback-binding assertion
+
+**Priority:** LOW (score 4: breakage 1 + impact 2 + maintenance 1).
+**Status:** Candidate, added 2026-12-13. Not started and not authorised.
+**Provenance:** As MAG-MAINT-07.
+
+The CI step "Assert the storefront binds to loopback only" greps the rendered compose configuration for `host_ip: 127.0.0.1` and exits 1 if it is absent. Nothing proves it fails on a configuration without it. Suggested: a test that renders a configuration with the binding removed and expects failure.
+
+The survey's other Magento rows (the store warm-up and the four image-bake steps) were closed by owner decision as environment checks, not verdicts on evidence.
 
 ### Monitor-only: exploratory WebKit
 
@@ -1052,7 +1080,7 @@ historical; the score governs the band — e.g. #2 scores 21 = HIGH).
 | HIGH (20–30) | 4 | #1 (27) ✅ done; #2 (21) ✅ DONE (decline module, 12/12 green); #8 (26) ✅ done; #9 (20) ✅ done |
 | MEDIUM (10–19) | 9 | #3 (17) ✅ done; #4 (15) ✅ DONE (badge green, Pages live); #5 (12) ✅ done; #10 (18) ✅ done; #11 (16) ✅ done; #12 (12) ✅ DONE (screenshots, ADR-0007); #13 (11) ✅ DONE 2026-07-17 (trace/video, from 0002); #14 (15) ✅ DONE 2026-07-17 (cross-browser, drift documented, from 0003); #15 (11) ✅ DONE 2026-07-20 (engine-aware waits and live root-cause fixes) |
 | LOW (0–9) | 2 | #6 (8) ✅ done; #7 (7) ✅ done |
-| **Outstanding** | **3** | MAG-MAINT-03 (7), MAG-MAINT-04 (9) and MAG-MAINT-06 (6) remain unauthorised LOW candidates. MAG-MAINT-01, MAG-MAINT-02 and MAG-MAINT-05 are resolved. Historical Items #1–#15 remain resolved. Firefox/WebKit remain exploratory under Item #15's existing promotion gate. |
+| **Outstanding** | **5** | MAG-MAINT-07 (10) is an unauthorised MEDIUM candidate. MAG-MAINT-03 (7), MAG-MAINT-04 (9), MAG-MAINT-06 (6) and MAG-MAINT-08 (4) remain unauthorised LOW candidates. MAG-MAINT-01, MAG-MAINT-02 and MAG-MAINT-05 are resolved. Historical Items #1–#15 remain resolved. Firefox/WebKit remain exploratory under Item #15's existing promotion gate. |
 | Resolved (phases 1–3) | 1 | ~20 hrs completed |
 
 ---
