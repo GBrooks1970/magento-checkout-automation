@@ -21,3 +21,4 @@ import './magento-api-guards.test';
 import './money-match.test';
 import './css-escape.test';
 import './trace-finalise.test';
+import './workflow-contract.test';

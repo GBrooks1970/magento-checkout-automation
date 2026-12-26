@@ -20,7 +20,7 @@
 # (admin/Password123!, 2FA disabled). Never use these credentials or this
 # configuration on a public or production instance.
 
-FROM markoshust/magento-php:8.4-fpm-2
+FROM markoshust/magento-php:8.4-fpm-2@sha256:6a4a7a7248a8700ac85b530374ffbc21687bc8bf9436519a2832d992757fc0c6
 
 # The build context is the exported /var/www/html tree from the installed
 # store. auth.json is removed by bake.yml before export.
