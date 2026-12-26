@@ -20,14 +20,21 @@ export type Mode = 'off' | 'failures' | 'all';
  * tests). An explicit `SCREENSHOTS=off|failures|all` (case-insensitive) wins in
  * both directions; otherwise the default is `off` in CI and `all` locally.
  */
-export function resolveMode(): Mode {
-    const explicit = process.env.SCREENSHOTS?.toLowerCase();
+export function resolveMode(warn: (message: string) => void = console.warn): Mode {
+    const raw = process.env.SCREENSHOTS?.trim();
+    const explicit = raw?.toLowerCase();
     if (explicit === 'off' || explicit === 'failures' || explicit === 'all') {
         return explicit;
     }
-    // No explicit override: default by environment. GitHub Actions sets CI=true.
     const isCI = process.env.CI === 'true';
-    return isCI ? 'off' : 'all';
+    const fallback: Mode = isCI ? 'off' : 'all';
+    if (raw && raw.length > 0) {
+        warn(
+            `[screenshots] Unrecognised SCREENSHOTS="${raw}" — expected "off", "failures", or "all". ` +
+            `Falling back to environment default "${fallback}".`,
+        );
+    }
+    return fallback;
 }
 
 /**

@@ -6,8 +6,8 @@ import { waitFor } from '../config/wait-durations';
 export const PlaceTheOrder = {
     now: () =>
         // Placing the order is an AJAX submit followed by a redirect to the success page;
-        // on a cold run this runs past Serenity's 5 s default, so wait up to 20 s for the
-        // confirmation to land (backlog #11).
+        // on a cold run this runs past Serenity's 5 s default, so use the engine-aware
+        // `waitFor.complexRender` ceiling (30-60 s) for confirmation to land (backlog #11/#15).
         Task.where('#actor places the order',
             Wait.upTo(waitFor.asynchronousUpdate).until(CheckoutPage.placeOrderButton, isVisible()),
             Click.on(CheckoutPage.placeOrderButton),

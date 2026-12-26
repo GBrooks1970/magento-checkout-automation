@@ -5,6 +5,8 @@ export const CheckoutPage = {
     url: (): string => `${BASE_URL}/checkout`,
 
     // Shipping address step
+    shippingStep: PageElement.located(By.css('#shipping'))
+        .describedAs('shipping step container'),
     emailInput: PageElement.located(By.css('#customer-email'))
         .describedAs('email input'),
     firstNameInput: PageElement.located(By.css('input[name="firstname"]'))

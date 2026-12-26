@@ -33,9 +33,12 @@ cannot provide deterministic cart state.
 
 ## What `docker-compose.yml` does and does not do
 
-`docker-compose.yml` (pinned to Mark Shust's docker-magento **v53.0.0** images)
-brings up the **infrastructure**: nginx, PHP-FPM 8.4, MariaDB 11.4, Valkey/Redis,
+`docker-compose.yml` (pinned to Mark Shust's docker-magento **v53.0.0** images, each
+carrying an immutable multi-arch `@sha256:` OCI manifest-list digest per `MAG-MAINT-09` /
+`M-4(a)`) brings up the **infrastructure**: nginx, PHP-FPM 8.4, MariaDB 11.4, Valkey/Redis,
 OpenSearch 3, RabbitMQ — each with a healthcheck so `up --wait` blocks until ready.
+Every published port across all services is verified by `scripts/check-compose-loopback.mjs`
+to bind exclusively to `127.0.0.1` (`CODEX-01` / `MAG-MAINT-08`).
 The `app` (nginx) service also bind-mounts `docker/nginx/default.conf`, which
 overrides the upstream vhost so the storefront is served over **plain HTTP on
 :8080** (the stock image redirects `:8000` → HTTPS:8443 with a self-signed cert —
@@ -81,6 +84,39 @@ for a clean slate, or leave the volumes in place to restart instantly.
 Use the install sequence below only when you need to *change* what is baked into
 the images (Magento version, sample data, a config step) — and then re-run
 `bake.yml` so CI picks the change up.
+
+### Running exploratory WebKit locally (`magento.test` loopback hostname)
+
+WebKit discards Magento's session cookie (`PHPSESSID`) when it carries `Domain=localhost`,
+breaking guest carts and checkout sessions against `http://localhost:8080`. CI solves this by
+binding the reserved hostname `magento.test` to loopback (`127.0.0.1`). To run `BROWSER=webkit`
+locally against the Docker store:
+
+1. Map `127.0.0.1 magento.test` in your OS hosts file (`/etc/hosts` on Linux/macOS, or
+   `C:\Windows\System32\drivers\etc\hosts` as Administrator on Windows).
+2. Point the running Docker store at `http://magento.test:8080/` and set its cookie domain:
+
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.ci.yml exec -T phpfpm sh -ec '
+     cd /var/www/html
+     php bin/magento config:set web/unsecure/base_url http://magento.test:8080/
+     php bin/magento config:set web/secure/base_url http://magento.test:8080/
+     php bin/magento config:set web/cookie/cookie_domain magento.test
+     php bin/magento cache:clean config full_page
+   '
+   ```
+
+3. Run with explicit admin credentials — because `magento.test` is intentionally outside
+   `isLocalhostTarget()` (`src/config/target-host.ts`, review R-09), `MagentoApi.authenticate()`
+   refuses the localhost-only default credentials unless supplied explicitly:
+
+   ```bash
+   BASE_URL=http://magento.test:8080 \
+   MAGENTO_ADMIN_USERNAME=admin \
+   MAGENTO_ADMIN_PASSWORD='Password123!' \
+   BROWSER=webkit \
+   npm test
+   ```
 
 ## Bring-up sequence (local, from scratch) — validated 2026-06-03
 

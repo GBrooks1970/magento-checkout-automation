@@ -39,9 +39,12 @@ describe('resolveMode (screenshot modes / defaults)', () => {
         assert.equal(resolveMode(), 'all');
     });
 
-    test('an unrecognised SCREENSHOTS value falls back to the environment default', () => {
+    test('an unrecognised SCREENSHOTS value warns to stderr and falls back to the environment default', () => {
         process.env.SCREENSHOTS = 'yes-please';
         delete process.env.CI;
-        assert.equal(resolveMode(), 'all');
+        const warnings: string[] = [];
+        assert.equal(resolveMode((msg) => warnings.push(msg)), 'all');
+        assert.equal(warnings.length, 1);
+        assert.match(warnings[0], /Unrecognised SCREENSHOTS="yes-please"/);
     });
 });

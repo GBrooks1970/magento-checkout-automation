@@ -1,6 +1,8 @@
 import { Task, Wait } from '@serenity-js/core';
-import { Clear, Click, Enter, Navigate, isVisible } from '@serenity-js/web';
+import { equals } from '@serenity-js/assertions';
+import { Clear, Enter, Navigate, Value, isVisible } from '@serenity-js/web';
 import { CartPage } from '../interactions/CartPage';
+import { SubmitCartQuantityUpdate } from '../interactions/SubmitCartQuantityUpdate';
 import { waitFor } from '../config/wait-durations';
 
 export const UpdateCartQuantity = {
@@ -10,12 +12,14 @@ export const UpdateCartQuantity = {
             Wait.upTo(waitFor.asynchronousUpdate).until(CartPage.quantityInputFor(productName), isVisible()),
             Clear.theValueOf(CartPage.quantityInputFor(productName)),
             Enter.theValue(String(to)).into(CartPage.quantityInputFor(productName)),
-            Click.on(CartPage.updateCartButton),
-            // "Update Cart" submits a form that fully reloads the cart page.
-            // Wait for that reload to settle (subtotal row re-rendered) before
-            // the task returns — otherwise the next step's Navigate.to the same
-            // URL races the in-flight reload and Playwright aborts the goto
-            // (net::ERR_ABORTED, seen in CI which is slower than local).
+            // Wait for the `/checkout/cart/updatePost` POST response AND the
+            // resulting full-page reload to settle before asserting the updated
+            // subtotal/quantity, eliminating the pre-reload stale-DOM race (Review Risk 2).
+            SubmitCartQuantityUpdate.andWaitForReload(),
             Wait.upTo(waitFor.asynchronousUpdate).until(CartPage.subtotal, isVisible()),
+            Wait.upTo(waitFor.asynchronousUpdate).until(
+                Value.of(CartPage.quantityInputFor(productName)),
+                equals(String(to)),
+            ),
         ),
 };

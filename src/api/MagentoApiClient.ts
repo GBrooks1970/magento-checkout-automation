@@ -2,7 +2,14 @@ import { Task } from '@serenity-js/core';
 import { GetRequest, LastResponse, Send } from '@serenity-js/rest';
 import { Ensure, equals, isGreaterThan } from '@serenity-js/assertions';
 import { BASE_URL } from '../serenity.config';
+import { normaliseBaseUrl } from '../config/base-url';
 import { isLocalhostTarget } from '../config/target-host';
+import {
+    parseAdminToken,
+    parseGuestCartId,
+    parseProductSearchResult,
+    type ProductSearchResult,
+} from './magento-response-guards';
 
 /**
  * Thin client over the Magento REST API, used to establish and verify test
@@ -18,39 +25,41 @@ import { isLocalhostTarget } from '../config/target-host';
  * resolves to localhost (the Docker test target); against any other host,
  * missing credentials fail fast rather than probing a real store with guessable
  * defaults (review R-09).
+ *
+ * Every fetch call carries an explicit `AbortSignal.timeout(...)` ceiling and
+ * validates its JSON response shape through hand-written runtime guards
+ * (`src/api/magento-response-guards.ts`, MAG-MAINT-04 / Review Risk 4).
+ *
  * NOTE: Magento 2.4.x blocks token issuance until admin 2FA is disabled on the
  * test target — see docs/admin-api-token-guide.md.
  */
 
-interface MagentoProduct {
-    sku: string;
-    name: string;
-    price: number;
+export const DEFAULT_API_TIMEOUT_MS = 15_000;
+
+export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
+
+export interface MagentoApiClientOptions {
+    baseUrl?: () => string;
+    fetchImpl?: FetchLike;
+    timeoutMs?: number;
 }
 
-interface ProductSearchResult {
-    items: MagentoProduct[];
-    total_count: number;
-}
+export function createMagentoApiClient(options: MagentoApiClientOptions = {}) {
+    const resolveBaseUrl = () => normaliseBaseUrl(options.baseUrl ? options.baseUrl() : BASE_URL);
+    const fetchImpl: FetchLike = options.fetchImpl ?? ((input, init) => fetch(input, init));
+    const timeoutMs = options.timeoutMs ?? DEFAULT_API_TIMEOUT_MS;
 
-let cachedToken: string | undefined;
+    let cachedToken: string | undefined;
 
-/**
- * True when BASE_URL points at the local Docker test target. Only there is it
- * safe to fall back to the well-known `admin`/`Password123!` credentials; any
- * other host is treated as a real store the caller must authenticate explicitly
- * (review R-09).
- */
-const targetIsLocalhost = (): boolean => isLocalhostTarget(BASE_URL);
+    const restBaseUrl = (): string => `${resolveBaseUrl()}/rest/V1`;
+    const targetIsLocalhost = (): boolean => isLocalhostTarget(resolveBaseUrl());
 
-export const MagentoApi = {
-    restBaseUrl: (): string => `${BASE_URL}/rest/V1`,
+    const withTimeout = (init: RequestInit = {}): RequestInit => ({
+        ...init,
+        signal: AbortSignal.timeout(timeoutMs),
+    });
 
-    /**
-     * Resolve and cache an admin bearer token for the run. Call once in a
-     * BeforeAll hook before any API task executes.
-     */
-    authenticate: async (): Promise<string> => {
+    const authenticate = async (): Promise<string> => {
         if (cachedToken) {
             return cachedToken;
         }
@@ -69,39 +78,41 @@ export const MagentoApi = {
         // rather than probing a real store with guessable defaults (R-09).
         if (!targetIsLocalhost() && (!usernameEnv || !passwordEnv)) {
             throw new Error(
-                `Refusing to authenticate against a non-localhost target (${BASE_URL}) ` +
-                `with default credentials. Set MAGENTO_ADMIN_TOKEN, or both ` +
-                `MAGENTO_ADMIN_USERNAME and MAGENTO_ADMIN_PASSWORD, for this store. ` +
-                `The admin/Password123! defaults apply only to the local Docker test target.`,
+                `Refusing to authenticate against a non-localhost target (${resolveBaseUrl()}) ` +
+                'with default credentials. Set MAGENTO_ADMIN_TOKEN, or both ' +
+                'MAGENTO_ADMIN_USERNAME and MAGENTO_ADMIN_PASSWORD, for this store. ' +
+                'The admin/Password123! defaults apply only to the local Docker test target.',
             );
         }
 
         const username = usernameEnv ?? 'admin';
         const password = passwordEnv ?? 'Password123!';
+        const endpoint = `${restBaseUrl()}/integration/admin/token`;
 
-        const response = await fetch(`${MagentoApi.restBaseUrl()}/integration/admin/token`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username, password }),
-        });
+        const response = await fetchImpl(
+            endpoint,
+            withTimeout({
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password }),
+            }),
+        );
 
         if (!response.ok) {
             const detail = await response.text();
             throw new Error(
                 `Failed to obtain a Magento admin token (HTTP ${response.status}). ` +
-                `On Magento 2.4.x this usually means admin 2FA is still enabled on the ` +
-                `test target — disable it (see docs/admin-api-token-guide.md) or supply ` +
+                'On Magento 2.4.x this usually means admin 2FA is still enabled on the ' +
+                'test target — disable it (see docs/admin-api-token-guide.md) or supply ' +
                 `MAGENTO_ADMIN_TOKEN directly. Response: ${detail}`,
             );
         }
 
-        // The token endpoint returns the bearer token as a bare JSON string.
-        cachedToken = (await response.json()) as string;
+        cachedToken = parseAdminToken(await response.json(), endpoint);
         return cachedToken;
-    },
+    };
 
-    /** The bearer token resolved by {@link authenticate}. Throws if not yet resolved. */
-    token: (): string => {
+    const token = (): string => {
         if (!cachedToken) {
             throw new Error(
                 'MagentoApi.authenticate() must run before any API request ' +
@@ -109,56 +120,50 @@ export const MagentoApi = {
             );
         }
         return cachedToken;
-    },
+    };
 
-    /**
-     * Resolve a product's SKU from its exact display name via the catalogue API.
-     * Used by the cart-seeding Background step (ADR-0006): the guest-cart items
-     * endpoint takes a SKU, while the Gherkin speaks in product names.
-     */
-    skuForProduct: async (productName: string): Promise<string> => {
-        const response = await fetch(
-            `${MagentoApi.restBaseUrl()}/products` +
-            `?searchCriteria[filterGroups][0][filters][0][field]=name` +
+    const skuForProduct = async (productName: string): Promise<string> => {
+        const endpoint =
+            `${restBaseUrl()}/products` +
+            '?searchCriteria[filterGroups][0][filters][0][field]=name' +
             `&searchCriteria[filterGroups][0][filters][0][value]=${encodeURIComponent(productName)}` +
-            `&searchCriteria[filterGroups][0][filters][0][conditionType]=eq`,
-            { headers: { Authorization: `Bearer ${MagentoApi.token()}` } },
+            '&searchCriteria[filterGroups][0][filters][0][conditionType]=eq';
+
+        const response = await fetchImpl(
+            endpoint,
+            withTimeout({
+                headers: { Authorization: `Bearer ${token()}` },
+            }),
         );
         if (!response.ok) {
             throw new Error(`Product lookup for "${productName}" failed (HTTP ${response.status}).`);
         }
-        const result = (await response.json()) as ProductSearchResult;
-        if (result.total_count < 1 || !result.items[0]?.sku) {
+
+        const result = parseProductSearchResult(await response.json(), '/rest/V1/products');
+        if (result.total_count < 1 || result.items.length === 0) {
             throw new Error(`No catalogue product matches name "${productName}".`);
         }
         return result.items[0].sku;
-    },
+    };
 
-    /**
-     * Create an empty guest cart via the anonymous REST endpoint and return its
-     * masked id (ADR-0006). No auth required — this is the same surface a
-     * headless storefront uses.
-     */
-    createGuestCart: async (): Promise<string> => {
-        const response = await fetch(`${MagentoApi.restBaseUrl()}/guest-carts`, { method: 'POST' });
+    const createGuestCart = async (): Promise<string> => {
+        const endpoint = `${restBaseUrl()}/guest-carts`;
+        const response = await fetchImpl(endpoint, withTimeout({ method: 'POST' }));
         if (!response.ok) {
             throw new Error(`Failed to create a guest cart (HTTP ${response.status}): ${await response.text()}`);
         }
-        // The endpoint returns the masked quote id as a bare JSON string.
-        return (await response.json()) as string;
-    },
+        return parseGuestCartId(await response.json(), endpoint);
+    };
 
-    /**
-     * Add an item to an API-created guest cart (ADR-0006).
-     */
-    addItemToGuestCart: async (maskedCartId: string, sku: string, qty: number): Promise<void> => {
-        const response = await fetch(
-            `${MagentoApi.restBaseUrl()}/guest-carts/${encodeURIComponent(maskedCartId)}/items`,
-            {
+    const addItemToGuestCart = async (maskedCartId: string, sku: string, qty: number): Promise<void> => {
+        const endpoint = `${restBaseUrl()}/guest-carts/${encodeURIComponent(maskedCartId)}/items`;
+        const response = await fetchImpl(
+            endpoint,
+            withTimeout({
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ cartItem: { quote_id: maskedCartId, sku, qty } }),
-            },
+            }),
         );
         if (!response.ok) {
             throw new Error(
@@ -166,25 +171,18 @@ export const MagentoApi = {
                 `(HTTP ${response.status}): ${await response.text()}`,
             );
         }
-    },
+    };
 
-    /**
-     * Verify a product exists in the catalogue at the expected price, via the
-     * REST API. Filters products by exact name and asserts the match and price.
-     *
-     * @param productName exact product name (e.g. "Push It Messenger Bag")
-     * @param expectedPrice expected unit price as a number (e.g. 45)
-     */
-    verifyProductIsAvailable: (productName: string, expectedPrice: number): Task =>
+    const verifyProductIsAvailable = (productName: string, expectedPrice: number): Task =>
         Task.where(`#actor verifies "${productName}" is available at ${expectedPrice} via the API`,
             Send.a(
                 GetRequest.to(
-                    `${MagentoApi.restBaseUrl()}/products` +
-                    `?searchCriteria[filterGroups][0][filters][0][field]=name` +
+                    '/rest/V1/products' +
+                    '?searchCriteria[filterGroups][0][filters][0][field]=name' +
                     `&searchCriteria[filterGroups][0][filters][0][value]=${encodeURIComponent(productName)}` +
-                    `&searchCriteria[filterGroups][0][filters][0][conditionType]=eq`,
+                    '&searchCriteria[filterGroups][0][filters][0][conditionType]=eq',
                 ).using({
-                    headers: { Authorization: `Bearer ${MagentoApi.token()}` },
+                    headers: { Authorization: `Bearer ${token()}` },
                 }),
             ),
             Ensure.that(LastResponse.status(), equals(200)),
@@ -192,5 +190,17 @@ export const MagentoApi = {
             Ensure.that(LastResponse.body<ProductSearchResult>().total_count, isGreaterThan(0)),
             Ensure.that(LastResponse.body<ProductSearchResult>().items[0].name, equals(productName)),
             Ensure.that(LastResponse.body<ProductSearchResult>().items[0].price, equals(expectedPrice)),
-        ),
-};
+        );
+
+    return {
+        restBaseUrl,
+        authenticate,
+        token,
+        skuForProduct,
+        createGuestCart,
+        addItemToGuestCart,
+        verifyProductIsAvailable,
+    };
+}
+
+export const MagentoApi = createMagentoApiClient();

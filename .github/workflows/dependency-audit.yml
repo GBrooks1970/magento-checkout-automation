@@ -1,0 +1,101 @@
+# Scheduled & PR dependency vulnerability audit (XPS-01 Decision D6 / MAG-MAINT-09).
+#
+# Runs weekly (Monday 06:00 UTC), on manual dispatch, and on dependency-surface PRs
+# with read-only permissions. Captures raw JSON audit evidence (`--omit=dev` and full
+# lockfile), fails closed on any production advisory (`--omit=dev`) or any HIGH/CRITICAL
+# advisory across the full tree (`npm run audit:ci`), writes a breakdown to the job
+# summary, and retains the JSON evidence artefact for 7 days.
+
+name: dependency-audit
+
+on:
+  schedule:
+    - cron: '0 6 * * 1' # Monday 06:00 UTC
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - '.nvmrc'
+      - 'scripts/audit-ci.mjs'
+      - '.github/workflows/dependency-audit.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-audit-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Capture npm audit JSON evidence
+        run: |
+          mkdir -p audit-evidence
+          set +e
+          npm audit --package-lock-only --omit=dev --json > audit-evidence/npm-audit-prod.json
+          PROD_EXIT=$?
+          npm audit --package-lock-only --json > audit-evidence/npm-audit-full.json
+          FULL_EXIT=$?
+          set -e
+          echo "PROD_AUDIT_EXIT=${PROD_EXIT}" >> "$GITHUB_ENV"
+          echo "FULL_AUDIT_EXIT=${FULL_EXIT}" >> "$GITHUB_ENV"
+
+      - name: Write vulnerability breakdown to step summary
+        if: always()
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const read = (p) => {
+              try { return JSON.parse(fs.readFileSync(p, "utf8"))?.metadata?.vulnerabilities ?? null; }
+              catch { return null; }
+            };
+            const prod = read("audit-evidence/npm-audit-prod.json");
+            const full = read("audit-evidence/npm-audit-full.json");
+            const row = (label, v) => v
+              ? `| ${label} | ${v.critical ?? "?"} | ${v.high ?? "?"} | ${v.moderate ?? "?"} | ${v.low ?? "?"} | ${v.total ?? "?"} |`
+              : `| ${label} | unusable | unusable | unusable | unusable | unusable |`;
+            const lines = [
+              "## Weekly Dependency Audit (`dependency-audit.yml`)",
+              "",
+              "| Scope | Critical | High | Moderate | Low | Total |",
+              "|---|---:|---:|---:|---:|---:|",
+              row("Production (`--omit=dev`)", prod),
+              row("Full tree (incl. devDependencies)", full),
+              "",
+            ];
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n"));
+          '
+
+      - name: Enforce zero production vulnerabilities (--omit=dev)
+        run: npm audit --package-lock-only --omit=dev
+
+      - name: Enforce fail-closed HIGH/CRITICAL gate (audit:ci)
+        run: npm run audit:ci
+
+      - name: Upload audit JSON evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dependency-audit-evidence
+          path: audit-evidence/
+          if-no-files-found: error
+          retention-days: 7

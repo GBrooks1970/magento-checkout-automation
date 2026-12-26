@@ -17,39 +17,15 @@
 #   "broken". Once bake.yml has run and the images are public, every
 #   subsequent push goes through the full test path automatically.
 #
-# TIMING (ubuntu-latest, after bake.yml has run):
+# TIMING (ubuntu-24.04, after bake.yml has run):
 #   Pull GHCR images     ~3–5 min   (same Azure network as Actions runners)
 #   docker compose up    ~4–6 min   (DB restore from dump + OpenSearch 60s boot)
 #   npm ci + playwright  ~2–3 min
-#   npm test             ~5–10 min  (7 smoke + 4 @placesOrder scenarios)
+#   npm test             ~5–10 min  (12 active scenarios)
 #   Serenity report      ~1 min
 #   Total                ~15–25 min (vs ~40 min for a fresh install)
 
 name: e2e
-
-# Opt into Node.js 24 for all actions ahead of the June 16 2026 forced
-# migration. Suppresses the deprecation warning that causes actions/checkout,
-# actions/setup-node, and upload-pages-artifact to fail on runners close to
-# the cutoff date.
-#
-# SERENITY_EXPECTED_SCENARIOS (MAG-C09): the number of scenario JSON
-# documents the 'default' Cucumber profile must produce in docs/reports/
-# (features/**/*.feature, tag 'not @deferred'). This is NOT the raw Gherkin
-# scenario/example count (12: 9 Scenarios + the 3-row 'Order multiple
-# quantities of a single product' Outline) — @serenity-js/serenity-bdd
-# deliberately aggregates every example row of a Scenario Outline into a
-# SINGLE JSON report (DomainEventQueues.queueIdFor() matches each row's
-# SceneSequenceDetected event by its *Outline's* ScenarioDetails, which is
-# identical across all rows, so they share one report queue regardless of
-# row count). So: 9 single Scenarios + 1 aggregated Outline report = 10.
-# Defined once here so the guard step below and any future consumer read the
-# same value instead of a duplicated literal. Update this alongside any
-# change to the feature set that adds/removes a Scenario or a Scenario
-# Outline (adding/removing example rows within an existing Outline does NOT
-# change this count).
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-  SERENITY_EXPECTED_SCENARIOS: 10
 
 on:
   push:
@@ -63,7 +39,7 @@ on:
     - cron: '0 6 * * 1' # Monday 06:00 UTC
 
 jobs:
-  # ── Preflight: check images exist ─────────────────────────────────────────
+  # ── Preflight: check images exist & loopback port boundary ────────────────
   preflight:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -76,86 +52,38 @@ jobs:
 
     steps:
       - name: Check out
-        # Needed only to read the compose files — docker-compose.ci.yml is the
-        # single source of truth for WHICH baked image tag this pipeline tests
-        # (R-06b). Each bake pushes a unique :2.4.8-b<run_number> tag; adopting
-        # one is a PR that edits the overlay, and every reference here follows it.
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        # Needed only to read the compose files and guard scripts —
+        # docker-compose.ci.yml is the single source of truth for WHICH baked
+        # image tag this pipeline tests (R-06b).
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
 
       - name: Derive the GHCR namespace owner (R-06c)
         # GHCR requires a LOWERCASE namespace, but github.repository_owner
         # preserves the login's case (e.g. GBrooks1970) and Actions expressions
         # have no lowercase function — so derive it in shell, once per job.
-        # docker-compose.ci.yml interpolates ${GHCR_OWNER}, which is what makes
-        # a fork pull its own namespace without editing any file.
         env:
           OWNER: ${{ github.repository_owner }}
         run: echo "GHCR_OWNER=${OWNER,,}" >> "$GITHUB_ENV"
 
-      - name: Check whether pre-baked GHCR images exist
+      - name: Check whether pre-baked GHCR images exist (CODEX-09 / MAG-MAINT-07)
         id: check
-        # docker manifest inspect queries the registry without pulling the
-        # image. It succeeds (exit 0) if the manifest exists and is public,
-        # and fails (exit 1) if the image is absent or private.
-        # BOTH images are checked individually. An earlier version checked
-        # store-app as a proxy for both ("always built and pushed together"),
-        # but the recorded empty-dump incident (backlog #4, bug 4) was exactly
-        # a bake where store-app was good and store-db was a useless 4K image
-        # — the proxy assumption does not hold.
-        # `docker compose config --images` (not a raw grep of the overlay)
-        # resolves the ${GHCR_OWNER} interpolation exactly as `compose up`
-        # will, so what preflight checks is what the test job runs (R-06c).
-        run: |
-          mapfile -t images < <(docker compose -f docker-compose.yml -f docker-compose.ci.yml config --images | grep '^ghcr\.io/')
-          if [ "${#images[@]}" -ne 2 ]; then
-            echo "::error::Expected exactly 2 ghcr.io image references in" \
-                 "docker-compose.ci.yml, found ${#images[@]} — the overlay and" \
-                 "this parse step have drifted apart."
-            exit 1
-          fi
-          # Assert every reference is digest-pinned (CODEX-09). A bare tag can be
-          # moved in the registry, so an overlay that lost its @sha256:<digest>
-          # would let CI silently pull different bytes than were reviewed. The
-          # bake run summary prints the ready-to-paste `image:` line with the
-          # digest; adopting a bake without it is the failure this catches.
-          for ref in "${images[@]}"; do
-            if [[ "$ref" != *"@sha256:"* ]]; then
-              echo "::error::Image reference is not digest-pinned (CODEX-09): ${ref}." \
-                   "docker-compose.ci.yml must reference each image as" \
-                   ":<tag>@sha256:<digest> — copy the line from the bake run summary."
-              exit 1
-            fi
-          done
-          available=true
-          for ref in "${images[@]}"; do
-            if docker manifest inspect "$ref" > /dev/null 2>&1; then
-              echo "${ref}: manifest found."
-            else
-              available=false
-              echo "::warning::Pre-baked image ${ref} not available." \
-                   "Run bake.yml (Actions → bake-store-images → Run workflow)," \
-                   "set both GHCR packages to public, then point" \
-                   "docker-compose.ci.yml at the new :2.4.8-b<run_number> tag" \
-                   "(printed in the bake run summary) before re-running."
-            fi
-          done
-          echo "available=${available}" >> "$GITHUB_OUTPUT"
+        # Unit-tested guard script enforcing exact 2 ghcr.io references, strict
+        # @sha256:<64-lowercase-hex> digest pins, and individual manifest
+        # checks without pulling the images.
+        run: node scripts/check-ghcr-images.mjs
 
-      - name: Assert the storefront binds to loopback only (CODEX-01, Risk 1)
-        # The disposable store ships public admin credentials with 2FA disabled,
-        # so it must never be published on a routable interface. Rendering the
-        # merged config (same parse `compose up` uses) and requiring the nginx
-        # port's host_ip to be 127.0.0.1 enforces the documented boundary in CI.
-        run: |
-          config=$(docker compose -f docker-compose.yml -f docker-compose.ci.yml config)
-          if echo "$config" | grep -qE 'host_ip:[[:space:]]*127\.0\.0\.1'; then
-            echo "Storefront port is bound to loopback (host_ip: 127.0.0.1)."
-          else
-            echo "::error::docker-compose.yml does not bind the storefront to" \
-                 "127.0.0.1 (review Risk 1 / CODEX-01). Published ports:"
-            echo "$config" | grep -nE 'published:|host_ip:' || true
-            exit 1
-          fi
+      - name: Assert every published Compose port binds to loopback only (CODEX-01 / MAG-MAINT-08)
+        # Unit-tested guard verifying every published port across EVERY Compose
+        # service explicitly declares host_ip: 127.0.0.1 (closing the
+        # second-exposed-port bypass on db/redis/opensearch/rabbitmq).
+        run: node scripts/check-compose-loopback.mjs
 
   # ── Compute the browser matrix ───────────────────────────────────────────
   # GitHub Actions does not allow the `matrix` context inside a job-level
@@ -163,8 +91,7 @@ jobs:
   # cannot be expressed directly on the `test` job below. Instead, compute
   # the matrix LIST itself here, before the job that consumes it (TRIAGE-03,
   # review v2 Risk 3): schedule runs and pushes to `main` get all three
-  # engines; everything else (PRs) gets Chromium only. `test` reads this via
-  # `fromJson(needs.compute-browsers.outputs.browsers)`.
+  # engines; everything else (PRs) gets Chromium only.
   compute-browsers:
     needs: preflight
     if: needs.preflight.outputs.images-available == 'true'
@@ -184,12 +111,12 @@ jobs:
             echo 'browsers=["chromium"]' >> "$GITHUB_OUTPUT"
           fi
 
-  # ── Fast checks: policy unit tests + dependency audit ─────────────────────
-  # Runs on every push/PR independent of the Docker preflight, so the pure-logic
-  # policy tests (CODEX-05) and a transitive HIGH+ advisory both fail the build
-  # even when the store images are not baked (and without paying for either once
-  # per browser in the matrix `test` job). Job id kept as `audit` to preserve any
-  # branch-protection required-check config.
+  # ── Fast checks: full static, unit, audit and counted dry-run verify gate ─
+  # Runs on every push/PR independent of the Docker preflight so TypeScript
+  # compilation, pure-logic/negative-control unit tests, the fail-closed
+  # dependency audit gate, and counted default/smoke dry-runs all fail the
+  # build even when store images are not baked (Review Risk 1). Job id kept as
+  # `audit` to preserve branch-protection required-check config.
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -197,20 +124,18 @@ jobs:
       contents: read
     steps:
       - name: Check out
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - name: Set up Node
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version-file: 'package.json'
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
           cache: npm
       - name: Install Node dependencies
         run: npm ci
-      - name: Policy unit tests (CODEX-05)
-        # Fast, deterministic pure-logic tests; no live store — see test/unit/.
-        run: npm run test:unit
-      - name: Dependency audit gate
-        # node scripts/audit-ci.mjs — see docs/dependency-audit-policy.md.
-        run: npm run audit:ci
+      - name: Run full Docker-free verification gate (tsc, units, audit:ci, dry-runs)
+        run: npm run verify
 
   # ── Test ──────────────────────────────────────────────────────────────────
   test:
@@ -219,7 +144,7 @@ jobs:
     # produces a neutral (⊘) check status rather than a failure (❌).
     if: needs.preflight.outputs.images-available == 'true'
 
-    # Playwright 1.60 supports Ubuntu 24.04; latest can advance beyond it.
+    # Deterministic LTS runner matching tested Playwright browser binaries.
     runs-on: ubuntu-24.04
     timeout-minutes: 40
 
@@ -245,7 +170,9 @@ jobs:
 
     steps:
       - name: Check out
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Derive the GHCR namespace owner (R-06c)
         # Same derivation as preflight (jobs do not share GITHUB_ENV). Needed
@@ -256,9 +183,9 @@ jobs:
         run: echo "GHCR_OWNER=${OWNER,,}" >> "$GITHUB_ENV"
 
       - name: Set up Node
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version-file: 'package.json'
+          node-version-file: '.nvmrc'
           cache: npm
 
       - name: Install Node dependencies
@@ -269,11 +196,6 @@ jobs:
 
       - name: Pull pre-baked store images
         # Explicit pull so the layer-cache warm-up is a named step in the log.
-        # The image references (including WHICH unique :2.4.8-b<run_number>
-        # bake tag is in force) come from docker-compose.ci.yml — the single
-        # source of truth, updated only by PR (R-06b) — resolved through
-        # `docker compose config --images` so the ${GHCR_OWNER} interpolation
-        # matches what `compose up` will use (R-06c).
         run: |
           mapfile -t images < <(docker compose -f docker-compose.yml -f docker-compose.ci.yml config --images | grep '^ghcr\.io/')
           for ref in "${images[@]}"; do
@@ -286,8 +208,6 @@ jobs:
         #   db         — MariaDB restores the DB dump first (~2–3 min), then pings
         #   opensearch — start_period: 60s covers its ~50s cold boot
         #   app        — curl 127.0.0.1:8000 (nginx serving Magento)
-        # appdata named volume is auto-seeded from the store-app image on
-        # first start (Docker copies image content into the empty volume).
         run: |
           docker compose \
             -f docker-compose.yml \
@@ -314,18 +234,8 @@ jobs:
           echo "Storefront HTTP 200 OK"
 
       - name: Warm up the store
-        # The pre-baked store boots with an empty Redis (full-page cache) and a
-        # cold PHP OPcache, so the FIRST request to any page type pays a large
-        # compile/render penalty (>15 s observed in CI). That penalty landed on
-        # whichever scenario happened to run first, producing flaky add-to-cart /
-        # cart-update timeouts that moved between scenarios run-to-run. Prime the
-        # exact page types the suite touches (homepage, both product pages, the
-        # cart) so the cost is paid here, outside any assertion. OPcache is shared
-        # across all php-fpm workers, so two passes is enough to warm them.
-        # Each curl must return 200: a non-200 here means the store is only
-        # half-up (e.g. DB restored but Magento erroring), and proceeding would
-        # fail later inside the suite with a far less specific signal. Fail the
-        # step at the first bad code instead.
+        # Prime homepage, both product pages, and cart across two passes so
+        # OPcache and full-page cache warm up outside scenario assertions.
         run: |
           for pass in 1 2; do
             for url in \
@@ -347,35 +257,17 @@ jobs:
         env:
           BASE_URL: http://magento.test:8080
           # Admin credentials match what is baked into the store image.
-          # MagentoApiClient uses these to mint a bearer token for the
-          # API-driven Background step (backlog #3 / ADR-0003).
           MAGENTO_ADMIN_USERNAME: admin
           MAGENTO_ADMIN_PASSWORD: Password123!
-          # Selects the Playwright engine in src/hooks/browser.hooks.ts
-          # (backlog #14). Chromium is the required leg; firefox/webkit are
-          # non-blocking (see the job-level continue-on-error above).
+          # Selects the Playwright engine in src/hooks/browser.hooks.ts.
           BROWSER: ${{ matrix.browser }}
-        # Tee the run so the MAG-15 promotion summary below can inspect the
-        # exploratory engines' recovery telemetry. `set -o pipefail` keeps the
-        # required Chromium gate honest: tee always exits 0, so without pipefail
-        # a failing suite would be masked by the pipe.
         run: |
           set -o pipefail
           npm test 2>&1 | tee suite-output.log
-        # 'default' profile already excludes @deferred (see cucumber.js);
-        # @placesOrder scenarios ARE included — CI runs against a clean,
-        # disposable store so placing real orders is fine.
 
       - name: MAG-15 promotion signal (exploratory engines)
         # Opus_4_8 v2 Risk 3 / CODEX-10: make each exploratory leg's contribution
-        # to the Firefox/WebKit promotion counter observable in the run summary,
-        # instead of leaving it to be remembered. A run is eligible toward
-        # promotion only when the leg passed AND emitted no `[MAG-15 ... recovery]`
-        # telemetry; any recovery message resets that engine's streak. The
-        # authoritative running tally is the promotion tracker in
-        # docs/qa-strategy.md — update it from these lines on main/schedule runs.
-        # Chromium is the required gate, not a promotion candidate, so this is
-        # skipped there.
+        # to the Firefox/WebKit promotion counter observable in the run summary.
         if: always() && matrix.browser != 'chromium'
         env:
           SUITE_OUTCOME: ${{ steps.suite.outcome }}
@@ -401,95 +293,27 @@ jobs:
             echo "\`docs/qa-strategy.md\` from this line as eligible runs accrue."
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Guard — Serenity JSON must evidence the expected scenario count (MAG-C09)
-        # The published report was an empty shell from go-live (2026-06-08) to
-        # 2026-06-11: Cucumber permits exactly ONE stdout formatter and silently
-        # drops the rest, so a stray `progress-bar` entry displaced the
-        # @serenity-js/cucumber adapter — no events, no JSON in docs/reports/,
-        # and the renderer happily published a zero-scenario template while the
-        # suite stayed green (PRs #18/#19). The original guard only checked
-        # "at least one non-empty file", which would miss a narrower defect —
-        # e.g. an accidental tag-expression change that silently drops
-        # scenarios while still producing SOME non-empty JSON. Strengthened
-        # (review Risk 5) to assert the exact expected scenario-document
-        # count, sourced from the single SERENITY_EXPECTED_SCENARIOS env var
-        # defined at the top of this workflow, so both defect classes —
-        # zero JSON (starved formatter) and fewer-than-expected JSON (a
-        # narrowing regression) — fail the run loudly instead of publishing
-        # an incomplete report.
-        #
-        # `if: always()` + `id: serenity-guard` (review v2 Risk 2): without these,
-        # a test-step failure BEFORE any JSON is written (e.g. MagentoApi.authenticate()
-        # throwing in BeforeAll, or a recurrence of the starved-formatter defect
-        # itself) skips this guard under GitHub Actions' default behaviour — while
-        # the render/upload/deploy steps below still run under `always()`, so a
-        # zero-JSON run would republish an EMPTY report over the live one. That is
-        # a different failure mode to a *scenario* failing with complete JSON (the
-        # documented, intentional publish-on-failure policy — see the render step's
-        # comment): this guard's outcome is what tells the two apart. The render and
-        # upload steps below gate on `steps.serenity-guard.outcome == 'success'` so
-        # missing/partial JSON can never publish, while a failing-scenarios-but-
-        # complete-JSON run still does.
+      - name: Guard — Serenity JSON must evidence the expected scenario count (MAG-C09 / MAG-MAINT-07)
+        # Unit-tested guard script verifying docs/reports/ exists and holds the
+        # exact count of valid, non-empty JSON object documents declared in
+        # config/expected-counts.json (10: 9 single Scenarios + 1 aggregated
+        # 3-row Outline). Runs under `if: always()` so render/upload only
+        # proceed when complete Serenity JSON exists.
         id: serenity-guard
         if: always()
-        run: |
-          shopt -s nullglob
-          nonempty=0
-          for f in docs/reports/*.json; do
-            if [ -s "$f" ]; then
-              nonempty=$((nonempty + 1))
-            fi
-          done
-          if [ "$nonempty" -eq 0 ]; then
-            echo "::error::docs/reports/ contains no non-empty Serenity JSON." \
-                 "The @serenity-js/cucumber adapter has probably been displaced" \
-                 "from Cucumber's single stdout-formatter slot (the starved-" \
-                 "formatter lesson, PR #19) — check the 'format' array in" \
-                 "cucumber.js: the adapter must be the only stdout formatter." \
-                 "Rendering now would publish an empty-shell report."
-            exit 1
-          fi
-          if [ "$nonempty" -ne "$SERENITY_EXPECTED_SCENARIOS" ]; then
-            echo "::error::docs/reports/ contains ${nonempty} non-empty Serenity" \
-                 "JSON file(s), expected exactly ${SERENITY_EXPECTED_SCENARIOS}" \
-                 "(SERENITY_EXPECTED_SCENARIOS, set at the top of ci.yml)." \
-                 "This usually means a tag expression or feature/scenario" \
-                 "selection has narrowed (or widened) what actually ran —" \
-                 "check the 'tags' field in cucumber.js's default profile" \
-                 "against features/**/*.feature, or update" \
-                 "SERENITY_EXPECTED_SCENARIOS if the scenario count changed" \
-                 "deliberately."
-            exit 1
-          fi
-          echo "Guard OK: ${nonempty} non-empty Serenity JSON file(s) in docs/reports/, matching the expected ${SERENITY_EXPECTED_SCENARIOS}."
+        run: node scripts/check-serenity-reports.mjs
 
       - name: Generate Serenity living documentation
-        # Run even when tests fail so reviewers can inspect the failing run —
-        # but only when the guard above confirms complete JSON exists (review v2
-        # Risk 2). A scenario failure with a full set of JSON reports still
-        # renders (the documented publish-on-failure policy); a run that never
-        # produced the expected JSON does not reach this step at all, so it can
-        # never render (and later publish) an empty or partial shell.
-        # Java 11+ is pre-installed on ubuntu-latest; the serenity-bdd CLI
-        # uses it to render the HTML report from the JSON in docs/reports/.
+        # Runs even when a scenario fails so reviewers can inspect the report,
+        # gated on serenity-guard confirming complete JSON exists.
         if: always() && steps.serenity-guard.outcome == 'success'
         run: npm run test:report
 
       - name: Upload Pages artifact
-        # Restricted to the chromium leg (backlog #14): a GitHub Pages
-        # deployment publishes exactly ONE artifact per workflow run, and
-        # Chromium is the canonical/required engine — Firefox and WebKit are
-        # exploratory, non-blocking legs whose reports are not published.
-        # Also gated on the guard's outcome (review v2 Risk 2), matching the
-        # render step above — no point uploading an artifact that was never
-        # rendered.
+        # Restricted to the required Chromium leg and gated on serenity-guard.
         if: always() && steps.serenity-guard.outcome == 'success' && matrix.browser == 'chromium'
-        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
-          # serenity-bdd run writes HTML to target/site/serenity/ by default.
-          # docs/reports/ holds the JSON source data (ArtifactArchiver path
-          # in src/serenity.config.ts); the CLI reads from there and outputs
-          # the self-contained HTML here.
           path: target/site/serenity
 
       - name: Tear down store
@@ -504,25 +328,23 @@ jobs:
   deploy-pages:
     needs: [preflight, test]
     # Only deploy from main, only when images existed (test actually ran),
-    # and even on test failure so a broken run produces a visible report.
+    # and even on test failure so a broken run with valid Serenity JSON still
+    # produces an inspectable report. The pre-deploy artifact check below
+    # cleanly skips deployment if serenity-guard blocked uploading github-pages,
+    # avoiding matrix output overwrite races with exploratory Firefox/WebKit legs.
     if: |
       github.ref == 'refs/heads/main' &&
       needs.preflight.outputs.images-available == 'true' &&
       always()
     runs-on: ubuntu-latest
+    timeout-minutes: 5
 
-    # Serialise Pages deployments so an older, long-running main run cannot
-    # publish its (now stale) report over a newer eligible commit's (CODEX-07,
-    # review v1 Risk 6). The group is a single stable key — every main deploy
-    # shares it, so only one Pages deployment is ever in flight — and
-    # cancel-in-progress lets a newer deploy supersede an older one still
-    # running rather than queuing behind it. `deploy-pages` only runs on `main`
-    # (see the `if` above), so PR runs never enter this group or deploy.
     concurrency:
       group: pages
       cancel-in-progress: true
 
     permissions:
+      actions: read
       pages: write
       id-token: write
 
@@ -531,6 +353,22 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
+      - name: Check whether Chromium uploaded the github-pages artifact
+        id: artifact
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          count=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts" \
+            --jq '[.artifacts[] | select(.name == "github-pages" and .expired == false)] | length')
+          echo "Found ${count} github-pages artifact(s) for run ${{ github.run_id }}."
+          if [ "${count:-0}" -ge 1 ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping GitHub Pages deployment because no github-pages artifact was uploaded by the Chromium leg."
+          fi
+
       - name: Deploy Serenity report to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
+        if: steps.artifact.outputs.present == 'true'
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

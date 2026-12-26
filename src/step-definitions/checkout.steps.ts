@@ -1,7 +1,7 @@
 import { When, Then } from '@cucumber/cucumber';
 import { actorCalled, Wait } from '@serenity-js/core';
-import { Ensure, includes, isPresent, not } from '@serenity-js/assertions';
-import { isVisible } from '@serenity-js/web';
+import { Ensure, includes, matches, not } from '@serenity-js/assertions';
+import { Page, Text, isVisible } from '@serenity-js/web';
 import { PaymentError } from '../questions/PaymentError';
 import { AddToCart } from '../tasks/AddToCart';
 import { ProceedToCheckout } from '../tasks/ProceedToCheckout';
@@ -11,6 +11,11 @@ import { ProvidePaymentDetails } from '../tasks/ProvidePaymentDetails';
 import { PlaceTheOrder } from '../tasks/PlaceTheOrder';
 import { OrderSummary } from '../questions/OrderSummary';
 import { CheckoutPage } from '../interactions/CheckoutPage';
+import {
+    FORMATTED_MONEY_PATTERN,
+    ORDER_NUMBER_PATTERN,
+    exactMoneyPattern,
+} from '../config/money-match';
 import { waitFor } from '../config/wait-durations';
 
 When('I add {string} to my cart', async (productName: string) => {
@@ -62,8 +67,11 @@ Then('I should see an order confirmation', async () => {
 });
 
 Then('the confirmation should include an order number', async () => {
+    // Verify the confirmation span is both visible AND populated with a numeric
+    // Magento increment ID (e.g. "000000004") rather than an empty span (Risk 3).
     await actorCalled('User').attemptsTo(
         Ensure.that(CheckoutPage.orderNumber, isVisible()),
+        Ensure.that(Text.of(CheckoutPage.orderNumber).trim(), matches(ORDER_NUMBER_PATTERN)),
     );
 });
 
@@ -71,9 +79,12 @@ Then('the order summary subtotal should be {string}', async (expectedSubtotal: s
     // The order summary is Knockout.js-rendered and updates asynchronously after
     // the shipping method is selected, so poll until the subtotal settles on the
     // expected value rather than reading it once (it can be empty/stale on a cold
-    // CI render — backlog #10/#11).
+    // CI render — backlog #10/#11). Uses boundary-safe matcher (Risk 3).
     await actorCalled('User').attemptsTo(
-        Wait.upTo(waitFor.complexRender).until(OrderSummary.subtotal(), includes(expectedSubtotal)),
+        Wait.upTo(waitFor.complexRender).until(
+            OrderSummary.subtotal(),
+            matches(exactMoneyPattern(expectedSubtotal)),
+        ),
     );
 });
 
@@ -105,11 +116,16 @@ Then('I should see a payment failure message', async () => {
 });
 
 Then('I should remain on the checkout page with my cart intact', async () => {
-    // Still on the payment step (not redirected to a success page), and the Order
-    // Summary block still shows the cart — i.e. the quote was not consumed into an
-    // order. Wait briefly to ride out the KO re-render after the decline error.
+    // Still on `/checkout` at the payment step (not redirected to success), and the
+    // Order Summary block remains populated with a formatted monetary total —
+    // proving the quote was not consumed or cleared on decline (Risk 3).
     await actorCalled('User').attemptsTo(
         Wait.upTo(waitFor.responsiveUi).until(CheckoutPage.paymentSection, isVisible()),
+        Ensure.that(Page.current().url().pathname, includes('/checkout')),
         Ensure.that(CheckoutPage.orderSummaryBlock, isVisible()),
+        Wait.upTo(waitFor.responsiveUi).until(
+            Text.of(CheckoutPage.orderSummaryBlock),
+            matches(FORMATTED_MONEY_PATTERN),
+        ),
     );
 });

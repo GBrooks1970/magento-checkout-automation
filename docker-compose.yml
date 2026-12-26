@@ -24,7 +24,7 @@ services:
   # nginx — serves the storefront. Upstream listens on 8000 (http) / 8443
   # (https); we publish http on 8080 to match BASE_URL=http://localhost:8080.
   app:
-    image: markoshust/magento-nginx:1.28-0
+    image: markoshust/magento-nginx:1.28-0@sha256:12d211176a5800ef1ebdc909865a0a5ebc691d282a6df438b082ac5587f275de
     ports:
       # Bind to loopback only (CODEX-01, review Risk 1): the disposable store
       # ships public admin credentials with 2FA disabled, so it must not be
@@ -57,7 +57,7 @@ services:
         condition: service_started
 
   phpfpm:
-    image: markoshust/magento-php:8.4-fpm-2
+    image: markoshust/magento-php:8.4-fpm-2@sha256:6a4a7a7248a8700ac85b530374ffbc21687bc8bf9436519a2832d992757fc0c6
     volumes:
       - appdata:/var/www/html
       - sockdata:/sock
@@ -76,7 +76,7 @@ services:
         condition: service_healthy
 
   db:
-    image: mariadb:11.4
+    image: mariadb:11.4@sha256:a106fece95d9c406df814614fb6c7922df0687a04b38810c794223e12758eca0
     command: >
       --max_allowed_packet=64M
       --optimizer_use_condition_selectivity=1
@@ -96,7 +96,7 @@ services:
       retries: 6
 
   redis:
-    image: valkey/valkey:8.1-alpine
+    image: valkey/valkey:8.1-alpine@sha256:082126f460d612af52b7266ca1b20e870a2f03487c680fabd1d6c053f6d2d6b1
     healthcheck:
       test: "redis-cli ping || exit 1"
       interval: 5s
@@ -105,7 +105,7 @@ services:
       start_period: 5s
 
   opensearch:
-    image: markoshust/magento-opensearch:3-0
+    image: markoshust/magento-opensearch:3-0@sha256:27fd1c0c58059f16f11ff38a638fa17afe0493e71202df1d6ebe3dd255819606
     environment:
       - discovery.type=single-node
       - DISABLE_SECURITY_PLUGIN=true
@@ -124,7 +124,7 @@ services:
       start_period: 60s
 
   rabbitmq:
-    image: markoshust/magento-rabbitmq:4.2-0
+    image: markoshust/magento-rabbitmq:4.2-0@sha256:80c28c6ea9ee874ee21d2a39de3e43437bef7e167fef8a90e2cbcecb8bafb24e
     environment:
       RABBITMQ_DEFAULT_USER: magento
       RABBITMQ_DEFAULT_PASS: magento

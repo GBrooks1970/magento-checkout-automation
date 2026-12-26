@@ -10,13 +10,14 @@ import { BASE_URL } from '../serenity.config';
 import { MagentoApi } from '../api/MagentoApiClient';
 import { browserEngine, cucumberStepTimeoutMilliseconds } from '../config/wait-durations';
 import { artifactSlug } from './artifact-slug';
-import { scenarioFailed, traceDisposition, videoDisposition } from '../config/artifact-retention';
+import { scenarioFailed } from '../config/artifact-retention';
+import { finaliseTracedScenario, resolveTraceOnFailure } from './trace-finalise';
 
 // Cross-browser run matrix (backlog #14 / planning proposal 0003). BROWSER
 // selects the Playwright engine: unset defaults to chromium (the required CI
-// gate); an unrecognised value fails loudly at BeforeAll rather than
-// silently falling back. Firefox and WebKit are additive, non-blocking CI
-// matrix legs (see .github/workflows/ci.yml) and can also be run locally,
+// gate); an unrecognised value fails loudly at module import (`wait-durations.ts`)
+// rather than silently falling back. Firefox and WebKit are additive, non-blocking
+// CI matrix legs (see .github/workflows/ci.yml) and can also be run locally,
 // e.g. `BROWSER=firefox npm run test:smoke`.
 function resolveBrowserType(): BrowserType {
     switch (browserEngine()) {
@@ -32,32 +33,11 @@ function resolveBrowserType(): BrowserType {
 // Trace + video on failure (backlog #13 / planning proposal 0002), gated
 // off-by-default behind TRACE=on-failure. When unset, `Before`/`After` take
 // the branches below marked "(TRACE off)" — byte-for-byte the pre-existing
-// code path, so there is zero overhead when off.
-//
-// Design: when TRACE=on-failure, EVERY scenario gets its own freshly-created,
-// isolated BrowserContext+Page (`BrowseTheWebWithPlaywright.usingPage`)
-// instead of the shared `using(browser)` session — the only way to get a
-// per-scenario Playwright video (`recordVideo` is a context-creation-time
-// option) and a per-scenario trace. This deliberately does NOT touch
-// `src/hooks/browser.hooks.ts`'s default shared-context path (see the "TRACE
-// off" branches below): the cart-isolation fix (backlog #10) stays completely
-// unreached and unmodified when the env var is unset. A fresh, isolated
-// context also can't leak cookies between scenarios by construction (no
-// shared state to reset), so isolation holds by a different, simpler
-// mechanism than the default path's clear-cookies dance — verified by
-// re-running the full suite with TRACE=on-failure and confirming the same
-// cart counts as the default run.
-//
-// The trace (.zip, via Playwright's tracing API) and video (.webm, via
-// `recordVideo`) are ALWAYS captured while TRACE=on-failure is set (result
-// isn't known until the scenario ends), then kept only for scenarios that
-// FAILED — passed-scenario artifacts are discarded in `After` so a green
-// TRACE=on-failure run leaves docs/reports/{traces,videos}/ empty. Both
-// directories are git-ignored (siblings of docs/reports/*.json, backlog #12).
-const traceOnFailure = (process.env.TRACE ?? '').toLowerCase() === 'on-failure';
+// code path, so there is zero overhead when off. Unrecognised non-empty TRACE
+// values emit a stderr warning and fall back to OFF (Review Risk 8).
+const traceOnFailure = resolveTraceOnFailure(process.env.TRACE);
 const tracesDir = path.join('docs', 'reports', 'traces');
 const videosDir = path.join('docs', 'reports', 'videos');
-
 
 // Only set while TRACE=on-failure; the isolated context+page for the
 // scenario currently in progress, so `After` can finalise it.
@@ -70,25 +50,29 @@ let tracedPage: Page | undefined;
 // a fixed delay on successful steps.
 setDefaultTimeout(cucumberStepTimeoutMilliseconds);
 
-// The browser is launched once for the whole run and kept open, and each
-// scenario gets its own fresh browser context (see Before).
+// The browser is launched once for the whole run and kept open:
+//   - Default (TRACE off): Serenity/JS reuses one shared Playwright browser
+//     context across scenarios, and `Before` resets its storage + cookies before
+//     every scenario so guest carts never leak (backlog #10).
+//   - TRACE=on-failure: `Before` creates a freshly isolated BrowserContext+Page
+//     per scenario (`usingPage`) so Playwright can record per-scenario traces
+//     and videos, and `After` finalises/closes that context inside try/finally.
 //
-// Do NOT move the launch back into `Before` and close it in `After`: launching
-// and closing per scenario leaves scenarios 2+ bound to a closed browser, so
-// only the first scenario in a run passes and the rest fail at first navigation
-// with "Target page, context or browser has been closed". See
+// Do NOT move the browser launch back into `Before` and close it in `After`:
+// launching and closing per scenario leaves scenarios 2+ bound to a closed
+// browser ("Target page, context or browser has been closed"). See
 // docs/implementation-logs/2026-06-02_live-smoke-test.md (§3.2) and backlog #8.
 let browser: Browser;
 
 BeforeAll(async () => {
+    // Authenticate against the Magento REST API BEFORE launching Playwright so
+    // credential, 2FA, or connectivity errors fail fast without spawning and
+    // tearing down a browser process (Review Risk 8).
+    await MagentoApi.authenticate();
+
     browser = await resolveBrowserType().launch({
         headless: (process.env.HEADLESS ?? 'true') === 'true',
     });
-
-    // Resolve the admin bearer token once for the whole run, so API-driven
-    // Background steps (ADR-0003) can authenticate against the catalogue API.
-    // Prefers MAGENTO_ADMIN_TOKEN; otherwise mints one from admin credentials.
-    await MagentoApi.authenticate();
 
     if (traceOnFailure) {
         fs.mkdirSync(tracesDir, { recursive: true });
@@ -100,14 +84,6 @@ BeforeAll(async () => {
 // cookie, so state surviving into the next scenario lets carts ACCUMULATE across
 // scenarios — observed against the clean Docker store as cart counts of 3 where 2
 // was expected and 8 where 1 was expected (backlog #10).
-//
-// Serenity/JS reuses a SINGLE Playwright browser context for the whole run with
-// this `using(browser)` wiring (closing it out from under Serenity breaks every
-// scenario after the first with "Target page, context or browser has been
-// closed"). So rather than recreate the context, we RESET its state at the start
-// of each scenario: clear cookies (drops the Magento PHPSESSID, so the next
-// request starts a fresh, empty guest cart) and clear local/session storage (the
-// Knockout.js mini-cart reads cached cart sections from `mage-cache-storage`).
 //
 // Cast.where is synchronous-only in Serenity/JS v3, so engagement stays in
 // Before (per scenario) while the async launch lives in BeforeAll (once).
@@ -176,11 +152,9 @@ Before(async () => {
 });
 
 // Finalises the isolated context created in `Before` when TRACE=on-failure:
-// always stops tracing and closes the context (closing flushes the video to
-// disk — Playwright only writes it on context close), then keeps the trace
-// .zip + video .webm ONLY for a failed scenario; a passed scenario's capture
-// is deleted so a green TRACE=on-failure run leaves both directories empty.
-// No-op entirely when TRACE is unset (nothing to finalise).
+// wraps `context.tracing.stop(...)` inside `try/finally` so `context.close()`
+// always executes (flushing video and preventing context leaks even if tracing
+// stop fails — Review Risk 8). No-op when TRACE is unset.
 After(async (testCase) => {
     if (!traceOnFailure || !tracedContext) {
         return;
@@ -191,28 +165,14 @@ After(async (testCase) => {
     tracedContext = undefined;
     tracedPage = undefined;
 
-    const failed = scenarioFailed(testCase.result?.status);
-    const slug = artifactSlug(testCase.pickle.name, testCase.testCaseStartedId);
-
-    if (traceDisposition(failed) === 'retain') {
-        await context.tracing.stop({ path: path.join(tracesDir, `${slug}.zip`) });
-    } else {
-        await context.tracing.stop();
-    }
-
-    const video = page?.video() ?? null;
-    await context.close(); // flushes the video file to videosDir
-
-    if (!video) {
-        return;
-    }
-
-    const recordedPath = await video.path();
-    if (videoDisposition(true, failed) === 'retain') {
-        fs.renameSync(recordedPath, path.join(videosDir, `${slug}.webm`));
-    } else {
-        fs.unlinkSync(recordedPath);
-    }
+    await finaliseTracedScenario({
+        context,
+        video: page?.video() ?? null,
+        failed: scenarioFailed(testCase.result?.status),
+        slug: artifactSlug(testCase.pickle.name, testCase.testCaseStartedId),
+        tracesDir,
+        videosDir,
+    });
 });
 
 AfterAll(async () => {
