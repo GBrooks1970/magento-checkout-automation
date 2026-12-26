@@ -35,6 +35,18 @@ npm run audit:ci    # -> node scripts/audit-ci.mjs (parses `npm audit --json`)
 
 ## Current state
 
+  - **26 December 2026 (`MAG-MAINT-09` / `XPS-01` Tranche 3).** Coordinated
+    toolchain alignment (`M-1(a)`) upgraded all eight `@serenity-js/*` packages
+    (`3.43.2 -> 3.50.0`), `playwright` and `@playwright/test` (`1.60.0 -> 1.66.1`),
+    `@cucumber/cucumber` (`12.9.0 -> 13.3.0`), and `@types/node` (`^20.0.0 -> 24.19.5`),
+    while pinning the CI Node LTS runtime via `.nvmrc` (`24`) and aligning
+    `engines.node` to `"^22.22.2 || ^24.15.0 || >=26"` (`M-2(a)`). All three
+    legacy `overrides` (`axios`, `brace-expansion`, and cross-major Cucumber 12
+    `glob`) are retired and replaced by one parent-scoped patch override
+    `"@cucumber/cucumber@13.3.0": { "semver": "7.8.6" }` clearing all 11
+    moderate `GHSA-rfgr-cjwv-66j6` entries to **0 vulnerabilities** (`--omit=dev`
+    and full lockfile). **Removal trigger:** remove this scoped patch override
+    once an upstream `@cucumber/cucumber` release declares `semver >= 7.8.6`.
   - **9 December 2026.** On main at `61a0774`, the original lock produced
     one high and four moderate affected package entries. The
     [MAG-MAINT-05 repair](implementation-plans/2026-12-09_mag-maint-05-audit-repair.md#outcome)
@@ -55,6 +67,17 @@ at review time. There are no active exceptions today.
 
 ## Remediation history
 
+- **26 December 2026, MAG-MAINT-09 (`XPS-01` D4 / `M-1(a)`).** The newly disclosed
+  moderate `semver` ReDoS advisory ([GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6),
+  fixed in `7.8.6`) produced 11 moderate entries across `@cucumber/cucumber@12.9.0`
+  and `@serenity-js/*@3.43.2`. Coordinated alignment to `@serenity-js/*@3.50.0`,
+  `playwright@1.66.1`, `@playwright/test@1.66.1`, `@cucumber/cucumber@13.3.0` and
+  `@types/node@24.19.5` (holding `typescript` on `5.9.x`) retired all three legacy
+  `overrides` (`axios`, `brace-expansion`, and Cucumber 12 `glob`) and cleared 10
+  of the 11 entries natively. One parent-scoped patch override
+  `"@cucumber/cucumber@13.3.0": { "semver": "7.8.6" }` cleared the remaining entry
+  (`npm audit --package-lock-only` = 0). **Removal trigger:** delete the scoped
+  override once upstream `@cucumber/cucumber` adopts `semver >= 7.8.6`.
 - **9 December 2026, MAG-MAINT-05.** The [high minimatch advisory](https://github.com/advisories/GHSA-cf2h-pxjq-68xw)
   affects 11.0.5. Updating minimatch alone left four moderate package
   entries. Moving the existing Cucumber 12.9.0 override from glob 14.0.2
@@ -80,7 +103,7 @@ at review time. There are no active exceptions today.
   npm's advisory range is `<=5.0.7`, so `5.0.8` is the clearing release; it is a dual package whose
   `require` export resolves to a CommonJS build, so the CJS `minimatch` consumer still loads it, and
   its `expand()` API is stable. Pinned via `overrides` in [package.json](../package.json); the
-  Cypress/Serenity pins are untouched. `npm audit` = 0 after the override.
+  Playwright/Serenity pins were untouched at the time (override retired in `MAG-MAINT-09`). `npm audit` = 0 after the override.
 
 ## Manual freshness cadence (subsumes CODEX-11)
 

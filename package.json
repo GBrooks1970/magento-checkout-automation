@@ -4,7 +4,7 @@
   "description": "Serenity/JS + Playwright + Cucumber BDD checkout automation — Screenplay pattern, SDD, living documentation",
   "license": "MIT",
   "engines": {
-    "node": ">=20"
+    "node": "^22.22.2 || ^24.15.0 || >=26"
   },
   "scripts": {
     "test": "cucumber-js --profile default",
@@ -15,26 +15,24 @@
     "audit:ci": "node scripts/audit-ci.mjs"
   },
   "devDependencies": {
-    "@cucumber/cucumber": "12.9.0",
-    "@serenity-js/core": "3.43.2",
-    "@serenity-js/cucumber": "3.43.2",
-    "@serenity-js/playwright": "3.43.2",
-    "@serenity-js/rest": "3.43.2",
-    "@serenity-js/assertions": "3.43.2",
-    "@serenity-js/web": "3.43.2",
-    "@serenity-js/serenity-bdd": "3.43.2",
-    "@serenity-js/console-reporter": "3.43.2",
-    "@playwright/test": "1.60.0",
-    "playwright": "1.60.0",
+    "@cucumber/cucumber": "13.3.0",
+    "@serenity-js/core": "3.50.0",
+    "@serenity-js/cucumber": "3.50.0",
+    "@serenity-js/playwright": "3.50.0",
+    "@serenity-js/rest": "3.50.0",
+    "@serenity-js/assertions": "3.50.0",
+    "@serenity-js/web": "3.50.0",
+    "@serenity-js/serenity-bdd": "3.50.0",
+    "@serenity-js/console-reporter": "3.50.0",
+    "@playwright/test": "1.66.1",
+    "playwright": "1.66.1",
     "typescript": "^5.3.0",
     "ts-node": "^10.9.0",
-    "@types/node": "^20.0.0"
+    "@types/node": "24.19.5"
   },
   "overrides": {
-    "axios": "1.21.0",
-    "brace-expansion": "5.0.12",
-    "@cucumber/cucumber@12.9.0": {
-      "glob": "14.0.9"
+    "@cucumber/cucumber@13.3.0": {
+      "semver": "7.8.6"
     }
   }
 }
