@@ -1,0 +1,5 @@
+{
+  "defaultScenarios": 12,
+  "smokeScenarios": 7,
+  "serenityReportDocuments": 10
+}

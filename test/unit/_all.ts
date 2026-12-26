@@ -14,3 +14,6 @@ import './target-host.test';
 import './slugs.test';
 import './artifact-retention.test';
 import './route-recovery.test';
+import './audit-ci.test';
+import './verdict-scripts.test';
+import './report-hygiene.test';
