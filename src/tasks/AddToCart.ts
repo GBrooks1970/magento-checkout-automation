@@ -6,9 +6,9 @@ import { waitFor } from '../config/wait-durations';
 
 // The add-to-cart confirmation arrives via an AJAX round-trip plus a Knockout.js
 // re-render, which on a cold page (first add of a run, or production-mode static
-// regeneration) can exceed Serenity's 5 s default Wait ceiling. NB the Cucumber
-// Cucumber's step timeout in browser.hooks bounds the *step*, not a Serenity
-// `Wait.until`, so the per-wait ceiling must be explicit. See backlog #10/#15.
+// regeneration) can exceed Serenity's 5 s default Wait ceiling. NB Cucumber's step
+// timeout in browser.hooks bounds the *step*, not a Serenity `Wait.until`, so the
+// per-wait ceiling must be explicit. See backlog #10/#15.
 
 export const AddToCart = {
     product: (name: string) =>

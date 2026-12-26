@@ -1,5 +1,6 @@
 import { By, PageElement, PageElements } from '@serenity-js/web';
 import { BASE_URL } from '../serenity.config';
+import { escapeCssAttr } from '../config/css-escape';
 
 export const CartPage = {
     url: (): string => `${BASE_URL}/checkout/cart`,
@@ -31,7 +32,7 @@ export const CartPage = {
     // any `a[title=...]` within the row rather than `.product-item-name a[title=...]`.
     quantityInputFor: (productName: string) =>
         PageElement.located(
-            By.css(`tr.item-info:has(a[title="${productName}"]) input.qty`)
+            By.css(`tr.item-info:has(a[title="${escapeCssAttr(productName)}"]) input.qty`)
         ).describedAs(`quantity input for "${productName}"`),
 
     updateCartButton: PageElement.located(By.css('button[name="update_cart_action"]'))
@@ -41,6 +42,6 @@ export const CartPage = {
     // `tr.item-info`, so scope to the whole `tbody.cart.item` for the product.
     deleteButtonFor: (productName: string) =>
         PageElement.located(
-            By.css(`tbody.cart.item:has(a[title="${productName}"]) a.action-delete`)
+            By.css(`tbody.cart.item:has(a[title="${escapeCssAttr(productName)}"]) a.action-delete`)
         ).describedAs(`delete button for "${productName}"`),
 };

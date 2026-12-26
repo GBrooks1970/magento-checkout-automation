@@ -17,3 +17,7 @@ import './route-recovery.test';
 import './audit-ci.test';
 import './verdict-scripts.test';
 import './report-hygiene.test';
+import './magento-api-guards.test';
+import './money-match.test';
+import './css-escape.test';
+import './trace-finalise.test';

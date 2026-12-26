@@ -1,7 +1,7 @@
 import { Interaction } from '@serenity-js/core';
 import { PlaywrightPage } from '@serenity-js/playwright';
 import { CheckoutPage } from './CheckoutPage';
-import { browserEngine, routeTransitionTimeoutMilliseconds } from '../config/wait-durations';
+import { browserEngine, routeTransitionTimeoutMilliseconds, waitFor } from '../config/wait-durations';
 import { needsBootstrapReload, routeRecovery } from '../config/route-recovery';
 
 const isCheckoutRoute = (url: URL): boolean =>
@@ -13,6 +13,7 @@ export const StabiliseCheckoutRoute = {
             const engine = browserEngine();
             const pageModel = await actor.answer(PlaywrightPage.current());
             const page = await pageModel.nativePage();
+            let recoveredRoute = false;
 
             try {
                 await page.waitForURL(isCheckoutRoute, {
@@ -31,13 +32,29 @@ export const StabiliseCheckoutRoute = {
 
                 console.warn(
                     `[MAG-15 route recovery] ${engine} remained on ${new URL(page.url()).pathname} ` +
-                    `after the Proceed to Checkout click; navigating to the canonical checkout route.`,
+                    'after the Proceed to Checkout click; navigating to the canonical checkout route.',
                 );
                 await page.goto(CheckoutPage.url(), { waitUntil: 'domcontentloaded' });
-                // A recovered WebKit navigation can also stall during bootstrap.
+                recoveredRoute = true;
             }
 
             if (needsBootstrapReload(engine) && isCheckoutRoute(new URL(page.url()))) {
+                // If route recovery just navigated directly to `/checkout`, probe
+                // `#customer-email` first so WebKit does not trigger an unnecessary
+                // back-to-back double reload when Knockout already bootstrapped
+                // cleanly (Review Risk 2).
+                if (recoveredRoute) {
+                    const probeTimeoutMs = Math.min(waitFor.responsiveUi.inMilliseconds(), 15_000);
+                    const bootstrapped = await page
+                        .locator('#customer-email')
+                        .waitFor({ state: 'visible', timeout: probeTimeoutMs })
+                        .then(() => true)
+                        .catch(() => false);
+                    if (bootstrapped) {
+                        return;
+                    }
+                }
+
                 // WebKit can reach /checkout/ while Knockout's first bootstrap is
                 // permanently stuck. A canonical reload after the route proof
                 // gives it a clean client bootstrap without masking navigation.
