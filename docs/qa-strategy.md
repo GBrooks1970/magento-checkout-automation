@@ -1,7 +1,7 @@
 # QA Strategy — Magento Checkout Automation
 
-**Version:** 2
-**Last Updated:** 2026-06-10
+**Version:** 3
+**Last Updated:** 2026-12-26
 
 ---
 
@@ -21,7 +21,7 @@
 | `features/guest-checkout.feature` | 5 (2 + a 3-row quantity outline) | Happy path: add to cart → shipping → payment → confirmation; subtotal checks | `@placesOrder` on the order-placing scenarios | Active |
 | `features/cart-management.feature` | 4 | Add single product, add multiple products, update quantity, remove item | — | Active |
 | `features/checkout-validation.feature` | 2 | Reject checkout with missing fields; reject with invalid email | — | Active |
-| `features/payment-failure.feature` | 1 | Declined card reported to shopper; cart intact | — (`@deferred` removed 2026-06-09) | Active — deterministic decline via `Portfolio_DeclinePayment` (ADR-0005) |
+| `features/payment-failure.feature` | 1 | Declined card reported to shopper; cart intact | `@usesDeclineModule` (`@deferred` removed 2026-06-09) | Active — deterministic decline via `Portfolio_DeclinePayment` (ADR-0005) |
 
 **Total active scenarios:** 12 (94 steps — the figure CI runs green: 12/12, 94/94)
 **Deferred scenarios:** 0
@@ -37,12 +37,19 @@ store. Its guarantee is only that no order is placed and the always-declining fi
 
 Gates that must pass before a merge is accepted:
 
-1. **TypeScript type check** — `npx tsc --noEmit` — zero errors
-2. **Active scenario suite** — `npm test` (`--tags "not @deferred"`) — all scenarios pass
-3. **Serenity BDD report generated** — `npm run test:report` — no report generation errors
+1. **Full Docker-free verification (`npm run verify`, enforced in CI `audit` job)** — runs:
+   - TypeScript type check (`npx tsc --noEmit` with `strict`, `noUnusedLocals`, `noUnusedParameters`) — zero errors
+   - Policy & negative-control unit tests (`npm run test:unit`) — all `node:test` suites pass
+   - Fail-closed dependency audit gate (`npm run audit:ci`, `scripts/audit-ci.mjs`) — 0 HIGH/CRITICAL findings, failing closed after 3 inconclusive retries (`MAG-MAINT-06`)
+   - Counted Cucumber dry-runs (`npm run verify:dry-runs`, `scripts/verify-dry-runs.mjs` with `SERENITY_ARCHIVE=off`) — asserts exact `12` default and `7` smoke scenarios from `config/expected-counts.json` (`MAG-MAINT-03`)
+2. **Preflight supply-chain & network boundary guards (CI `preflight` job)** — runs `scripts/check-ghcr-images.mjs` (exact 2 digest-pinned GHCR refs) and `scripts/check-compose-loopback.mjs` (every published Compose port across all services binds `host_ip: 127.0.0.1`)
+3. **Active scenario suite (`npm test`, required Chromium leg)** — all 12 scenarios pass against the pre-baked Dockerised Magento 2.4.8 store (`pretest` cleans stale `docs/reports/` artefacts via `scripts/clean-reports.mjs`)
+4. **Serenity BDD report guard & HTML render** — `scripts/check-serenity-reports.mjs` asserts exact `10` valid, non-empty JSON documents from `config/expected-counts.json` (9 single Scenarios + 1 aggregated 3-row Outline), followed by `npm run test:report`
+5. **Weekly & PR dependency audit (`.github/workflows/dependency-audit.yml`, `XPS-01` D6)** — captures prod + full JSON audit artefacts, enforces zero production advisories (`--omit=dev`) and `npm run audit:ci`
 
-The `e2e` GitHub Actions workflow (`.github/workflows/ci.yml`) enforces these gates on every push
-to `main` and on every pull request, running the full suite against the pre-baked Dockerised store.
+The `e2e` GitHub Actions workflow (`.github/workflows/ci.yml`) enforces Gates 1–4 on every push
+to `main` and on every pull request; `deploy-pages` checks actual `github-pages` artefact presence
+on `main` before deploying.
 
 ---
 
@@ -121,9 +128,10 @@ that engine's `continue-on-error` and record the promotion here.
 | Firefox | 0 / 3 | — | Streak reset by MAG-15 recovery telemetry on the exploratory legs (backlog #14/#15 drift). |
 | WebKit | 0 / 3 | — | As above; WebKit historically the slower engine against this storefront. |
 
-> Counter as of 2026-08-03 (CODEX-10). Update this table — not resolution prose — from the CI
-> `MAG-15 promotion` summary lines as eligible `main`/schedule runs accrue. The earlier README
-> snapshot ("Firefox 1/3, WebKit 0/3", v20) is superseded by this tracked table.
+> Counter as of 2026-12-26 (`MAG-MAINT-09` reconciliation; prior 2026-08-03 and 2026-12-09/21
+> runs preserved). Update this table — not resolution prose — from the CI `MAG-15 promotion`
+> summary lines as eligible `main`/schedule runs accrue. Both engines remain exploratory
+> (`continue-on-error: ${{ matrix.browser != 'chromium' }}`) under Item #15's promotion criteria.
 
 ### Settled-state count assertions
 
@@ -144,20 +152,27 @@ and `src/step-definitions/cart.steps.ts` (backlog #15).
 ### Local developer loop
 
 ```bash
-# Install dependencies (first time or after package.json changes)
-npm install
+# Install exact locked dependencies (first time or after package-lock.json changes)
+npm ci
 
-# Run the full active suite
+# Run all Docker-free gates (tsc, policy/negative-control units, fail-closed audit:ci, counted dry-runs)
+npm run verify
+
+# Run the full active suite (pretest cleans docs/reports/ while preserving .gitkeep)
 npm test
+
+# Run the 7-scenario non-ordering subset (still mutates cart/shipping; needs disposable Docker store)
+npm run test:smoke
 
 # Run with visible browser for step-by-step debugging
 HEADLESS=false npm test
 
-# Run a single feature file
-npx cucumber-js --profile default features/guest-checkout.feature
+# Filter by tag expression (do NOT pass a feature path alongside `--profile default`,
+# because the default profile's `paths: ['features/**/*.feature']` glob overrides CLI paths)
+npx cucumber-js --profile default --tags "not @deferred and @placesOrder"
 
-# TypeScript type check only
-npx tsc --noEmit
+# Clean stale local reports manually (preserves docs/reports/.gitkeep)
+npm run clean:reports
 
 # Generate Serenity BDD HTML report from last run's JSON artifacts
 npm run test:report
@@ -169,30 +184,28 @@ What `.github/workflows/ci.yml` actually runs (no Magento secrets needed — the
 pre-baked images carry the installed store and test credentials):
 
 ```bash
-# Step 0: Derive GHCR_OWNER (lowercased github.repository_owner — R-06c); the
-# overlay interpolates it, so a fork's CI pulls the fork's own namespace
+# Step 0: Derive GHCR_OWNER (lowercased github.repository_owner — R-06c) and run
+# preflight guards (digest-pinned GHCR images + all-service loopback binding)
 export GHCR_OWNER=gbrooks1970
+node scripts/check-ghcr-images.mjs
+node scripts/check-compose-loopback.mjs
 
-# Step 1: Pull the pre-baked store images (built by bake.yml under a unique
-# :2.4.8-b<run_number> tag; docker-compose.ci.yml pins the tag in force, and
-# ci.yml resolves the references from that overlay via `compose config --images`)
-docker pull ghcr.io/${GHCR_OWNER}/magento-checkout-automation/magento-store-app:2.4.8-b<run_number>
-docker pull ghcr.io/${GHCR_OWNER}/magento-checkout-automation/magento-store-db:2.4.8-b<run_number>
+# Step 1: Fast `audit` job (independent of Docker preflight)
+npm ci
+npm run verify
 
-# Step 2: Start the stack — the CI overlay swaps in the pre-baked images;
-# --wait blocks on healthchecks (DB restores its dump; OpenSearch ~50s boot)
+# Step 2: Pull digest-pinned pre-baked store images and start the stack (--wait)
 docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --wait
 
-# Step 3: Smoke-check and WARM UP the store — the pre-baked store boots with an
-# empty full-page cache and cold OPcache; priming homepage, product pages and
-# cart pays the first-render penalty outside any assertion
-curl -sf http://localhost:8080/ -o /dev/null
-# (two passes over /, both product pages, /checkout/cart — see ci.yml)
+# Step 3: Map loopback hostname `magento.test` (avoids WebKit Domain=localhost cookie drop),
+# smoke-check, and warm up homepage, product pages and cart across two passes
+curl -sf http://magento.test:8080/ -o /dev/null
 
 # Step 4: Run the active suite (includes @placesOrder — the store is disposable)
-BASE_URL=http://localhost:8080 npm test
+BASE_URL=http://magento.test:8080 MAGENTO_ADMIN_USERNAME=admin MAGENTO_ADMIN_PASSWORD='Password123!' npm test
 
-# Step 5: Render the Serenity report and deploy to GitHub Pages (main only)
+# Step 5: Verify exact 10 valid Serenity JSON documents, render HTML, and deploy to Pages (main only)
+node scripts/check-serenity-reports.mjs
 npm run test:report
 ```
 
@@ -204,11 +217,7 @@ documented in §5 applies when *baking* the image (`bake.yml`), not when running
 
 ## 7. Open Improvements
 
-All six improvements this section listed in v1 are complete (live Docker target, payment-failure
-activation, API-driven Background, published living documentation, ADR examples, style-guide
-worked example) — `docs/backlog.md` records each with its resolution and validation evidence.
-The last open item, **API-driven cart seeding**, closed on 2026-06-10: the
-`I have "..." in my cart` Background step now seeds through the REST guest-cart endpoints and
-binds the quote to the browser session via the `Portfolio_CartSeed` adopt endpoint (ADR-0006).
-
-Nothing is currently open in this section.
+The single authoritative ledger of maintenance items, candidates, and parked work
+(including exploratory Firefox/WebKit promotion under Item #15) is maintained in
+[`docs/backlog.md`](backlog.md) — consult that file rather than duplicating mutable
+counts here.

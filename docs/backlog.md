@@ -1,5 +1,14 @@
 # Magento Checkout Automation — Backlog
 
+> **26 December 2026 (`MAG-MAINT-09` / `XPS-01` Tranche 3 — PR pending owner merge).**
+> Approved by Gary Brooks on `2026-12-23` (`M-1(a)`..`M-5(a)`). Implemented on branch
+> `maint/mag-maint-09-xps-01-tranche-3-remediation` against `main@17eca7c`, addressing all
+> five candidates (`MAG-MAINT-03`, `04`, `06`, `07`, `08`) and all nine findings from
+> `Antigravity_Gemini_4_v1`, aligning Serenity/JS 3.50 + Playwright 1.66 + Cucumber 13 +
+> Node 24 LTS (`.nvmrc`), adding weekly `.github/workflows/dependency-audit.yml` (`XPS-01` D6),
+> digest-pinning all six Compose services and Dockerfiles, and reconciling all ten companion
+> docs. Owner retains sole merge authority; exact-main and GitHub Pages acceptance follows merge.
+
 > **9 December 2026.** Maintenance is complete. The owner authorised the
 > [audit repair](https://github.com/GBrooks1970/magento-checkout-automation/pull/75) first and the [workflow](https://github.com/GBrooks1970/magento-checkout-automation/pull/74) second. Both merges
 > passed the required checks and published reports. The earlier hold is closed.
@@ -32,9 +41,10 @@
 > the engine-portability gap exposed by that matrix. All Items #1–#15 are now resolved; Firefox and
 > WebKit remain non-blocking until the operational promotion evidence recorded under Item #15 exists.**
 
-**Version:** 19. Five candidates remain: one medium and four low priority. None is authorised.
-**Last Updated:** 2026-12-13
-**Based on:** Main `c94a664`.
+**Version:** 20. Five maintenance candidates (`MAG-MAINT-03`, `04`, `06`, `07`, `08`) and all nine `Antigravity_Gemini_4_v1` review risks are implemented on the unmerged `MAG-MAINT-09` Tranche 3 PR awaiting owner merge and exact-main verification (`0` unauthorised candidates remaining).
+**Last Updated:** 2026-12-26
+**Based on:** Main `17eca7c` (with `MAG-MAINT-09` PR open for owner review).
+Version 20 records `MAG-MAINT-09` (`XPS-01` Tranche 3) implementation against `main@17eca7c` and scheduled main run `50816307582` (`2026-12-21`).
 Version 19 added MAG-MAINT-07 and MAG-MAINT-08 from P-15 batch 2.
 Version 18 added MAG-MAINT-06 from the portfolio verdict-script survey.
 Version 17 was based on main `8d48e2e` and the two verified integrations.
@@ -43,6 +53,22 @@ Version 15 recorded the two LOW candidates against main `d5fb1d4`, CI and Pages 
 `42717430993` and the clean November audit.
 
 ## Current maintenance items
+
+### MAG-MAINT-09 — XPS-01 Tranche 3 remediation, toolchain alignment, fail-closed gates and oracle hardening
+
+  - **Status:** Implemented on unmerged PR (`maint/mag-maint-09-xps-01-tranche-3-remediation`,
+    approved `2026-12-23` by Gary Brooks selecting `M-1(a)`..`M-5(a)`). Awaiting explicit owner
+    merge and post-merge exact-main + Pages verification.
+  - **Plan:** [MAG-MAINT-09 v1](implementation-plans/2026-12-23_mag-maint-09-xps-01-tranche-3-remediation.md).
+  - **Scope delivered:** Coherent Serenity/JS 3.50.0 + Playwright 1.66.1 + Cucumber 13.3.0 +
+    `@types/node@24.19.5` + `.nvmrc` (`24`) upgrade clearing `GHSA-rfgr-cjwv-66j6` to 0 prod / 0
+    total vulnerabilities (`M-1(a)`, `M-2(a)`); weekly `.github/workflows/dependency-audit.yml`
+    (`XPS-01` D6); verified 40-char Node 24 Action SHAs across all three workflows; digest pins on
+    all six Compose images and both Dockerfiles (`M-4(a)`); resolution of `MAG-MAINT-03`, `04`,
+    `06`, `07` and `08` with 57 passing `node:test` units covering all 11 mandatory failing
+    negative controls; Screenplay/sync/oracle/lifecycle hardening (Risks 2, 3, 4, 8, 9); report
+    hygiene (`SERENITY_ARCHIVE=off` + `scripts/clean-reports.mjs`, Risk 7); and full 10-document
+    reconciliation (Risk 6). Preserves Item #15 non-blocking exploratory Firefox/WebKit posture.
 
 ### MAG-MAINT-05 — Repair the Cucumber dependency audit
 
@@ -112,7 +138,7 @@ the resulting complete audit. Do not treat the current HIGH gate pass as a zero-
 ### MAG-MAINT-03: Assert scenario counts in the `verify` dry runs
 
 **Priority:** LOW (score 7: breakage 2 + impact 3 + maintenance 2).
-**Status:** Candidate, added 2026-11-11. Not started and not authorised. It needs an implementation plan and owner approval first.
+**Status:** Implemented in `MAG-MAINT-09` PR (`2026-12-26`, awaiting owner merge & exact-main acceptance): `config/expected-counts.json` + `scripts/verify-dry-runs.mjs` (`SERENITY_ARCHIVE=off`, `12` default / `7` smoke) + negative controls in `test/unit/verdict-scripts.test.ts` and `test/unit/report-hygiene.test.ts`.
 **Provenance:** Portfolio test-strategy report, [section 6](https://github.com/GBrooks1970/test-automation-portfolio/blob/main/portfolio-docs/PORTFOLIO_TEST_STRATEGY_GREEN_HID_THE_TRUTH_2026-11-11.md#6-known-open-gaps).
 
 `npm run verify` ends with `cucumber-js --profile default --dry-run && cucumber-js --profile smoke --dry-run`.
@@ -132,7 +158,7 @@ audit and Chromium checks are green on the PR and on exact main.
 ### MAG-MAINT-04: Check API response shapes in `MagentoApiClient`
 
 **Priority:** LOW (score 9: breakage 2 + impact 4 + maintenance 3).
-**Status:** Candidate, added 2026-11-11. Not started and not authorised. It needs an implementation plan and owner approval first.
+**Status:** Implemented in `MAG-MAINT-09` PR (`2026-12-26`, awaiting owner merge & exact-main acceptance): hand-written runtime guards in `src/api/magento-response-guards.ts` + `AbortSignal.timeout` in `src/api/MagentoApiClient.ts` + negative controls in `test/unit/magento-api-guards.test.ts` (zero new dependencies).
 **Provenance:** Portfolio test-strategy report, [section 6](https://github.com/GBrooks1970/test-automation-portfolio/blob/main/portfolio-docs/PORTFOLIO_TEST_STRATEGY_GREEN_HID_THE_TRUTH_2026-11-11.md#6-known-open-gaps).
 
 `src/api/MagentoApiClient.ts` casts three responses without checking them: the admin token
@@ -152,7 +178,7 @@ zero findings; `npm run verify` and the required Chromium check are green on the
 ### MAG-MAINT-06: Decide how the audit gate treats an unusable report
 
 **Priority:** LOW (score 6: breakage 2 + impact 2 + maintenance 2).
-**Status:** Candidate, added 2026-12-12. Not started and not authorised. It needs an implementation plan and owner approval first.
+**Status:** Implemented in `MAG-MAINT-09` PR (`2026-12-26`, awaiting owner merge & exact-main acceptance): owner selected `M-3(a)` fail-closed (exit `1` after 3 inconclusive retries) in `scripts/audit-ci.mjs`, documented in `docs/dependency-audit-policy.md`, with negative controls in `test/unit/audit-ci.test.ts`.
 **Provenance:** Portfolio verdict-script survey (P-15), [section 2.1](https://github.com/GBrooks1970/test-automation-portfolio/blob/main/portfolio-docs/PORTFOLIO_VERDICT_SCRIPT_NEGATIVE_CONTROLS_SURVEY_2026-12-12.md#21-gates-found-to-pass-on-empty-or-missing-input), read at main `aee8856`.
 
 `scripts/audit-ci.mjs` (`npm run audit:ci`, the CI "Dependency audit gate") passes when `npm audit --json`
@@ -171,7 +197,7 @@ Chromium checks are green on the PR and on exact main.
 ### MAG-MAINT-07: Prove the image and report-count guards fail on bad input
 
 **Priority:** MEDIUM (score 10: breakage 4 + impact 4 + maintenance 2).
-**Status:** Candidate, added 2026-12-13. Not started and not authorised. It needs an implementation plan and owner approval first.
+**Status:** Implemented in `MAG-MAINT-09` PR (`2026-12-26`, awaiting owner merge & exact-main acceptance): extracted `scripts/check-ghcr-images.mjs` and `scripts/check-serenity-reports.mjs` called by `.github/workflows/ci.yml`, with negative controls in `test/unit/verdict-scripts.test.ts`.
 **Provenance:** Portfolio verdict-script survey (P-15), read at `aee8856` and re-checked at `c94a664`, routed under the owner-approved [batch 2 plan](https://github.com/GBrooks1970/test-automation-portfolio/blob/main/docs/implementation-plans/2026-12-12_p15-phase1-batch2-sort-remaining-rows.md).
 
 Two inline CI steps decide whether the end-to-end evidence is real, and neither has ever been run against bad input:
@@ -186,7 +212,7 @@ Suggested: move each step's logic into a small script, keep the workflow calling
 ### MAG-MAINT-08: Test the loopback-binding assertion
 
 **Priority:** LOW (score 4: breakage 1 + impact 2 + maintenance 1).
-**Status:** Candidate, added 2026-12-13. Not started and not authorised.
+**Status:** Implemented in `MAG-MAINT-09` PR (`2026-12-26`, awaiting owner merge & exact-main acceptance): extracted `scripts/check-compose-loopback.mjs` verifying every published port across all Compose services binds `host_ip: 127.0.0.1`, called by `ci.yml`, with negative controls in `test/unit/verdict-scripts.test.ts`.
 **Provenance:** As MAG-MAINT-07.
 
 The CI step "Assert the storefront binds to loopback only" greps the rendered compose configuration for `host_ip: 127.0.0.1` and exits 1 if it is absent. Nothing proves it fails on a configuration without it. Suggested: a test that renders a configuration with the binding removed and expects failure.
@@ -1080,7 +1106,7 @@ historical; the score governs the band — e.g. #2 scores 21 = HIGH).
 | HIGH (20–30) | 4 | #1 (27) ✅ done; #2 (21) ✅ DONE (decline module, 12/12 green); #8 (26) ✅ done; #9 (20) ✅ done |
 | MEDIUM (10–19) | 9 | #3 (17) ✅ done; #4 (15) ✅ DONE (badge green, Pages live); #5 (12) ✅ done; #10 (18) ✅ done; #11 (16) ✅ done; #12 (12) ✅ DONE (screenshots, ADR-0007); #13 (11) ✅ DONE 2026-07-17 (trace/video, from 0002); #14 (15) ✅ DONE 2026-07-17 (cross-browser, drift documented, from 0003); #15 (11) ✅ DONE 2026-07-20 (engine-aware waits and live root-cause fixes) |
 | LOW (0–9) | 2 | #6 (8) ✅ done; #7 (7) ✅ done |
-| **Outstanding** | **5** | MAG-MAINT-07 (10) is an unauthorised MEDIUM candidate. MAG-MAINT-03 (7), MAG-MAINT-04 (9), MAG-MAINT-06 (6) and MAG-MAINT-08 (4) remain unauthorised LOW candidates. MAG-MAINT-01, MAG-MAINT-02 and MAG-MAINT-05 are resolved. Historical Items #1–#15 remain resolved. Firefox/WebKit remain exploratory under Item #15's existing promotion gate. |
+| **Outstanding** | **0 unauthorised (1 PR pending merge)** | `MAG-MAINT-09` (`XPS-01` Tranche 3 PR, approved `2026-12-23`) implements `MAG-MAINT-03`, `04`, `06`, `07`, `08` and all 9 `Antigravity_Gemini_4_v1` review risks; awaiting owner merge and post-merge exact-main verification. `MAG-MAINT-01`, `MAG-MAINT-02` and `MAG-MAINT-05` are resolved. Historical Items #1–#15 remain resolved. Firefox/WebKit remain exploratory under Item #15's existing promotion gate. |
 | Resolved (phases 1–3) | 1 | ~20 hrs completed |
 
 ---
@@ -1091,7 +1117,7 @@ historical; the score governs the band — e.g. #2 scores 21 = HIGH).
 |---|---|---|
 | Commit history shows specs before implementation | ✅ Done | — |
 | ADRs complete with concrete examples | ✅ Done | Item #5 |
-| Green CI badge, demonstrably non-flaky | Both December merges passed the audit and Chromium 12/12. [Latest main](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/48335539543) includes separate exploratory results. November run `42541336270` at `9b6dd5f` passed audit and Chromium 12/12. Exploratory WebKit failed on that run. | MAG-MAINT-05 / MAG-MAINT-01 / Item #4 |
+| Green CI badge, demonstrably non-flaky | Scheduled main run [50816307582](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/50816307582) (`2026-12-21`) passed all 7 jobs (`preflight`, `audit`, `compute-browsers`, `chromium`, `firefox`, `webkit`, `deploy-pages`). Both 9 December merges (`48332402863`, `48335539543`) passed audit and Chromium 12/12. `MAG-MAINT-09` PR adds full `npm run verify` in `audit`, weekly `dependency-audit.yml`, and hosted PR Chromium proof prior to owner merge. | MAG-MAINT-09 / MAG-MAINT-05 / Item #4 |
 | Living documentation published (GitHub Pages) | ✅ Done — live at gbrooks1970.github.io/magento-checkout-automation | Item #4 |
 | Gherkin style guide with refactor example | ✅ Done | Item #6 |
 | Quarantine strategy demonstrated (`@deferred`) | ✅ Done — activated & exercised (12/12 green) | Item #2 |

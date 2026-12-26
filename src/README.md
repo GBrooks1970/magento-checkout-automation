@@ -19,23 +19,43 @@ features/  ->  step-definitions/  ->  tasks/  ->  interactions/  ->  abilities
 
 ## Folders
 
-`actors/` holds the cast and the configuration of Abilities. Abilities are what
-an Actor can do: `BrowseTheWeb` (Playwright) for the UI, `CallAnApi` for data
-setup and teardown. The actor is bound generically, `actorCalled('User')`; no
-named personas.
+`config/` holds pure, side-effect-free policy and helper modules unit-tested
+under `test/unit/`: engine wait tiers (`wait-durations.ts`), screenshot modes
+(`screenshots.ts`), trace/video retention (`artifact-retention.ts`), route
+recovery (`route-recovery.ts`), localhost credential safety (`target-host.ts`),
+product URL slugs (`product-slugs.ts`), `BASE_URL` normalisation
+(`base-url.ts`), archive toggling (`serenity-archive.ts`), boundary-safe money
+and order-number matchers (`money-match.ts`), and CSS selector escaping
+(`css-escape.ts`).
 
-`tasks/` holds the high-level actions an Actor performs, for example `AddToCart`,
-`ProceedThroughCheckout`, `ProvideShippingDetails`. Tasks read like the Gherkin
-steps that drive them.
+`hooks/` holds Cucumber lifecycle hooks (`browser.hooks.ts`: API auth before
+browser launch, per-scenario isolation, `TRACE=on-failure` isolated contexts),
+`try/finally` trace teardown (`trace-finalise.ts`), and artefact slug generation
+(`artifact-slug.ts`).
 
-`interactions/` holds custom low-level steps where the framework's built-in
-Interactions are not enough.
+`actors/` is reserved (`.gitkeep`); actor engagement (`Cast.where(...)` with
+`BrowseTheWebWithPlaywright` and `CallAnApi`) lives in `hooks/browser.hooks.ts`
+because `Cast.where` is synchronous while Playwright launch is async. The actor
+is bound generically as `actorCalled('User')`.
 
-`questions/` holds the things an Actor can ask about the system state, for example
-`TheCartTotal`, `TheOrderConfirmation`. Questions feed assertions.
+`tasks/` holds high-level domain actions an Actor performs, such as `AddToCart`,
+`SeedGuestCart`, `AdoptSeededCart`, `ProceedToCheckout`, `ProvideShippingDetails`,
+`SelectShippingMethod`, `ProvidePaymentDetails`, `PlaceTheOrder`,
+`UpdateCartQuantity`, `RemoveFromCart`, and `VerifyCartQuantity`.
 
-`api/` holds the REST client used for test-data setup and teardown, backing the
-`CallAnApi` ability. See ADR 0003.
+`interactions/` holds PageElement maps (`StorefrontPage`, `CartPage`,
+`CheckoutPage`) and custom Playwright interactions (`StabiliseCheckoutRoute`,
+`SubmitCartQuantityUpdate`, `WaitForCartPostHandler`, `VerifyCartSeedAdoption`,
+`NoteCachedCartCounter`).
 
-`step-definitions/` holds the Cucumber glue that maps Gherkin to Tasks. It should
-stay thin: parse the step, delegate to a Task, no logic of its own.
+`questions/` holds queries an Actor asks about system state: `CartTotalQuantity`,
+`CartSubtotal`, `OrderSummary`, `PaymentError`, and `CartItemCount` (soft header
+counter signal only).
+
+`api/` holds the Magento REST V1 client (`MagentoApiClient.ts`, with
+`AbortSignal.timeout`) and hand-written runtime response guards
+(`magento-response-guards.ts`). See ADR 0003 and ADR 0006.
+
+`step-definitions/` holds the thin Cucumber glue (`background.steps.ts`,
+`cart.steps.ts`, `checkout.steps.ts`, `validation.steps.ts`) mapping Gherkin
+steps to Tasks and Questions.

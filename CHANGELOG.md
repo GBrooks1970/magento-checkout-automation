@@ -11,6 +11,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **MAG-MAINT-09 / XPS-01 Tranche 3 (2026-12-26):**
+  - Added `.nvmrc` pinning CI to Node 24 LTS (`M-2(a)`) and aligned `engines.node` to
+    `"^22.22.2 || ^24.15.0 || >=26"`.
+  - Added `.github/workflows/dependency-audit.yml` (`XPS-01` Decision D6): weekly Monday 06:00 UTC,
+    manual dispatch, and PR path-triggered read-only dependency audit with JSON evidence artefacts.
+  - Added `config/expected-counts.json` as the single source of truth for scenario and Serenity JSON
+    counts (`12` default / `7` smoke / `10` Serenity report documents).
+  - Added fail-closed, unit-tested Node verdict and hygiene scripts (`scripts/verify-dry-runs.mjs`,
+    `scripts/clean-reports.mjs`, `scripts/check-ghcr-images.mjs`, `scripts/check-serenity-reports.mjs`,
+    `scripts/check-compose-loopback.mjs`) with failing negative controls across 57 `node:test` units.
+  - Added hand-written Magento REST V1 runtime response guards (`src/api/magento-response-guards.ts`),
+    `AbortSignal.timeout` ceilings in `MagentoApiClient`, `SeedGuestCart` / `VerifyCartSeedAdoption`
+    `{ ok: true }` checks, `SubmitCartQuantityUpdate` POST+reload sync, `WaitForCartPostHandler`,
+    `VerifyCartQuantity`, `NoteCachedCartCounter`, boundary-safe `exactMoneyPattern` / numeric
+    order-number oracles (`src/config/money-match.ts`), CSS escaping (`src/config/css-escape.ts`),
+    `BASE_URL` trailing-slash normalisation (`src/config/base-url.ts`), `SERENITY_ARCHIVE=off`
+    dry-run hygiene (`src/config/serenity-archive.ts`), and `try/finally` trace teardown
+    (`src/hooks/trace-finalise.ts`).
+- **December maintenance (`LIFECYCLE-P7-B2`, PR #74, 2026-12-09):** Added repo-local implementation
+  plan template, `_index.md` governance workflow, and Development Workflow section in `README.md`.
+- **August review wave (`CODEX-01..10`, `SEC-01`, PRs #54–#61, 2026-08-01–2026-08-03):** Added
+  loopback-only storefront binding (`127.0.0.1:8080`), `scripts/audit-ci.mjs` (`SEC-01`),
+  `test/unit/` `node:test` suite (`CODEX-05`/`06`), SHA-pinned GitHub Actions (`CODEX-08`),
+  digest-pinned GHCR store images (`CODEX-09`), and observable `MAG-15 promotion` CI run summaries
+  (`CODEX-10`).
 - Added a central, engine-aware wait policy for Chromium, Firefox, and WebKit, including semantic
   Serenity wait tiers, route-transition ceilings, and Cucumber step timeouts (backlog Item #15).
 - Added observable checkout-route recovery for exploratory Firefox/WebKit runs and WebKit's stuck
@@ -19,6 +44,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **MAG-MAINT-09 / XPS-01 Tranche 3 (2026-12-26):**
+  - Upgraded the coherent test toolchain (`M-1(a)`): `@serenity-js/*` (`3.43.2 -> 3.50.0`),
+    `playwright` / `@playwright/test` (`1.60.0 -> 1.66.1`), `@cucumber/cucumber` (`12.9.0 -> 13.3.0`),
+    and `@types/node` (`^20.0.0 -> 24.19.5`), retiring all three legacy overrides and adding one
+    parent-scoped patch override `"@cucumber/cucumber@13.3.0": { "semver": "7.8.6" }` (clearing
+    `GHSA-rfgr-cjwv-66j6` to 0 prod / 0 total vulnerabilities).
+  - Refactored `scripts/audit-ci.mjs` (`MAG-MAINT-06` / `M-3(a)`) to fail closed (exit `1`) after 3
+    inconclusive retries on missing/malformed audit JSON.
+  - Upgraded `.github/workflows/ci.yml` (`audit` job now runs full `npm run verify`; preflight and
+    report guards call unit-tested scripts; `deploy-pages` checks `github-pages` artefact presence
+    with `timeout-minutes: 5`) and refreshed all GitHub Actions across `ci.yml`, `bake.yml`, and
+    `dependency-audit.yml` to verified 40-char Node 24 native SHAs with `persist-credentials: false`.
+  - Digest-pinned all six Compose runtime images (`docker-compose.yml`) and both store Dockerfiles
+    (`Dockerfile.store-app`, `Dockerfile.store-db`) to verified multi-arch OCI digests (`M-4(a)`).
+  - Enabled `noUnusedLocals` and `noUnusedParameters` in `tsconfig.json`; reconciled all repository
+    documentation against `docs/backlog.md` v20.
+- **November & December maintenance (`MAG-MAINT-01`, `02`, `05`, Phase 4 WebKit, PRs #68–#75):**
+  Pinned `test` job to `ubuntu-24.04`, added `magento.test` loopback hostname for WebKit session
+  cookies (taking WebKit from 0/12 to 11/12), and remediated Axios, brace-expansion, and
+  glob/minimatch advisories.
 - Changed every task/step explicit wait to consume semantic policy tiers instead of scattered
   Chromium-tuned `Duration.ofSeconds(...)` literals.
 - Changed hard cart-count assertions to sum server-rendered cart-row quantities; the asynchronous
@@ -26,14 +71,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **MAG-MAINT-09 / XPS-01 Tranche 3 (2026-12-26):**
+  - Fixed `UpdateCartQuantity` pre-reload stale-DOM race, decoupled `RemoveFromCart` from
+    `CartPage.emptyCartMessage` (now waits for `deleteButtonFor(name)` absence), guarded
+    `StabiliseCheckoutRoute` against redundant double reloads after route recovery, authenticated
+    `MagentoApi` before Playwright launch in `BeforeAll`, and wrapped `context.tracing.stop()` in
+    `try/finally` so `context.close()` always runs.
+  - Fixed documentation contradictions across `README.md`, `docs/qa-strategy.md`,
+    `docs/screenplay-guide.md`, `docs/architecture.md`, `docs/docker-magento-setup.md`,
+    `docs/dependency-audit-policy.md`, `docs/planning/`, and `src/README.md`.
 - Fixed Firefox add-to-cart and WebKit state-selector visibility failures by scrolling elements
   that were rendered but outside the viewport before applying Serenity's visibility assertion.
 - Fixed intermittent Firefox/WebKit cart-to-checkout stalls without concealing them from CI:
   exploratory legs recover visibly, remain non-blocking, and require three consecutive 12/12,
   zero-recovery eligible runs before promotion.
-- Fixed three newly reported moderate Axios advisories by overriding Serenity/JS 3.43.2's pinned
-  Axios 1.16.0 dependency to 1.18.1. This preserves the Node 20 CI contract; Serenity/JS 3.44.1
-  requires Node 22.12+ and a coordinated Playwright upgrade. `npm audit` reports 0 vulnerabilities.
+- Fixed three moderate Axios advisories (2026-07-20) via an Axios override (later retired by the
+  `MAG-MAINT-09` Serenity/JS 3.50.0 upgrade).
 
 ## [1.0.0] — 2026-06-19
 

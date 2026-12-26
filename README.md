@@ -14,9 +14,10 @@ fifteen minutes.
 
 ## Development Workflow
 
-The [audit repair](docs/implementation-plans/2026-12-09_mag-maint-05-audit-repair.md)
-passed its required main checks. MAG-MAINT-03 and MAG-MAINT-04 remain candidates.
-Use the [architecture](docs/architecture.md), [QA strategy](docs/qa-strategy.md),
+See the [canonical backlog](docs/backlog.md) for current maintenance status and
+open candidates, the [plan index](docs/implementation-plans/_index.md) for
+approved plans (including [`MAG-MAINT-09` v1](docs/implementation-plans/2026-12-23_mag-maint-09-xps-01-tranche-3-remediation.md)),
+and the [architecture](docs/architecture.md), [QA strategy](docs/qa-strategy.md),
 [decisions](docs/adr/) and [audit policy](docs/dependency-audit-policy.md).
 
 When starting, resuming or delegating work, answer these questions.
@@ -42,8 +43,10 @@ When starting, resuming or delegating work, answer these questions.
 
 Use the [CI workflow](.github/workflows/ci.yml) for the exact steps and pins.
 
-Run `npm ci` and `npm run verify` for types, units, the policy audit and the
-default and smoke dry runs. A dry run cannot establish checkout behaviour.
+Run `npm ci` and `npm run verify` for types (`tsc --noEmit`), `node:test` units
+(including negative controls), the fail-closed dependency audit (`npm run audit:ci`),
+and counted `default` (12) / `smoke` (7) dry runs (`npm run verify:dry-runs`,
+with `SERENITY_ARCHIVE=off`). A dry run cannot establish checkout behaviour.
 
 Follow [Running the suite](#running-the-suite) on an isolated stack. Check
 Docker storage, image availability and the pinned Compose overlay first.
@@ -107,29 +110,45 @@ The reasoning behind each choice is recorded in `docs/adr/`.
 ```
 .
 ├── README.md
+├── .nvmrc                         # Explicit Node 24 LTS runtime pin for CI
+├── config/
+│   └── expected-counts.json       # Single source of truth: 12 default / 7 smoke / 10 Serenity JSON
 ├── docs/
-│   ├── adr/                   # architecture decision records
-│   ├── gherkin-style-guide.md # good vs bad Gherkin, with a refactored example
-│   └── reports/               # published Serenity living documentation (generated)
-├── features/                  # the specs, committed first
+│   ├── adr/                       # Architecture Decision Records (0001–0007)
+│   ├── implementation-logs/       # Immutable per-task implementation logs
+│   ├── implementation-plans/      # Approved implementation plans and _index.md
+│   ├── planning/                  # Future-work proposals and delivery register
+│   ├── walkthroughs/              # Empirical batch verification walkthroughs
+│   ├── gherkin-style-guide.md     # Good vs bad Gherkin, with a refactored example
+│   └── reports/                   # Serenity JSON/PNG artefacts (runtime, gitignored; .gitkeep tracked)
+├── features/                      # Executable Gherkin specs, committed first (SDD)
 ├── src/
-│   ├── actors/                # cast and abilities configuration
-│   ├── tasks/                 # AddToCart, ProceedThroughCheckout, and so on
-│   ├── interactions/          # custom low-level steps where needed
-│   ├── questions/             # TheOrderConfirmation, TheCartTotal
-│   ├── api/                   # REST client for data setup and teardown
-│   └── step-definitions/      # thin glue: Gherkin to Tasks
-├── .github/workflows/         # CI: reindex, cache flush, run, publish report
-└── docker-compose.yml         # ephemeral Magento (pre-built image)
+│   ├── config/                    # Pure policy modules (wait tiers, screenshots, base-url, money/CSS helpers)
+│   ├── hooks/                     # Browser lifecycle hooks, artifact slugs, try/finally trace teardown
+│   ├── tasks/                     # AddToCart, SeedGuestCart, ProceedToCheckout, VerifyCartQuantity, etc.
+│   ├── interactions/              # PageElements + Playwright interactions (StabiliseCheckoutRoute, etc.)
+│   ├── questions/                 # CartTotalQuantity, CartSubtotal, OrderSummary, PaymentError, CartItemCount
+│   ├── api/                       # REST V1 client + hand-written runtime response guards
+│   ├── step-definitions/          # Thin Cucumber glue: Gherkin to Tasks/Questions
+│   └── actors/                    # Reserved (.gitkeep); actor cast engaged in hooks/browser.hooks.ts
+├── app/code/Portfolio/            # In-repo Magento test-fixture modules (DeclinePayment, CartSeed)
+├── scripts/                       # Fail-closed audit, dry-run, report-hygiene, GHCR and loopback guards
+├── test/unit/                     # Fast node:test policy and negative-control unit suites
+├── .github/workflows/             # ci.yml (e2e + Pages), bake.yml (GHCR store bake), dependency-audit.yml (weekly)
+├── docker-compose.yml             # Digest-pinned local infrastructure stack (loopback-only :8080)
+└── docker-compose.ci.yml          # Digest-pinned pre-baked GHCR store overlay
 ```
 
 ## Running the suite
 
-**Requires Node.js 20+** (matches CI's `actions/setup-node` pin; see `engines.node` in `package.json`).
+**Requires Node.js 24 LTS** (pinned in `.nvmrc` for CI; `engines.node` in `package.json` accepts `"^22.22.2 || ^24.15.0 || >=26"`).
 
 ```bash
-# install dependencies
-npm install
+# install exact locked dependencies
+npm ci
+
+# run all Docker-free checks (tsc, units, fail-closed audit:ci, counted dry-runs)
+npm run verify
 
 # install the Playwright browsers (once per machine)
 npx playwright install chromium firefox webkit
@@ -180,8 +199,10 @@ Marketplace auth keys) and the image-baking strategy CI uses.
 |---|---|---|
 | `BASE_URL` | `http://localhost:8080` | Target store base URL — the default matches the local Docker store. Point it elsewhere only at a store you own (the Background mints an admin token there). |
 | `HEADLESS` | `true` | Set `false` to watch the browser during a run. |
-| `BROWSER` | `chromium` | Playwright engine: `chromium` \| `firefox` \| `webkit` (case-insensitive). Explicit waits and the Cucumber step ceiling follow the selected engine's central policy in `src/config/wait-durations.ts`. Chromium is the required CI gate; Firefox/WebKit are non-blocking weekly/main legs pending Item #15's three-run, zero-recovery promotion gate. An unrecognised value fails fast at `BeforeAll`. |
-| `SCREENSHOTS` | `all` locally, `off` in CI | Screenshots in the Serenity report: `off` \| `failures` \| `all`. Unset → **on (every interaction) locally, off in CI** (CI detected via `CI=true`). An explicit value overrides the environment default. Recommended CI opt-in for debugging: `SCREENSHOTS=failures`. See `docs/adr/0007-screenshots-in-reports.md`. |
+| `BROWSER` | `chromium` | Playwright engine: `chromium` \| `firefox` \| `webkit` (case-insensitive). Explicit waits and the Cucumber step ceiling follow the selected engine's central policy in `src/config/wait-durations.ts`. Chromium is the required CI gate; Firefox/WebKit are non-blocking weekly/main legs pending Item #15's three-run, zero-recovery promotion gate. An unrecognised value fails fast at module import (`src/config/wait-durations.ts`). For local WebKit runs, see the `magento.test` loopback setup in `docs/docker-magento-setup.md`. |
+| `SCREENSHOTS` | `all` locally, `off` in CI | Screenshots in the Serenity report: `off` \| `failures` \| `all`. Unset → **on (every interaction) locally, off in CI** (CI detected via `CI=true`). An explicit value overrides the environment default; an unrecognised non-empty value warns to stderr and falls back to the environment default. Recommended CI opt-in for debugging: `SCREENSHOTS=failures`. See `docs/adr/0007-screenshots-in-reports.md`. |
+| `TRACE` | *(unset / off)* | Per-scenario Playwright trace (`.zip`) + video (`.webm`) capture on failure: `on-failure` \| `off`. Retained under `docs/reports/{traces,videos}/` only when a scenario fails and deleted on pass (`src/hooks/trace-finalise.ts`). Unrecognised non-empty values warn to stderr and default to off. |
+| `SERENITY_ARCHIVE` | *(on)* | Set `SERENITY_ARCHIVE=off` to skip `ArtifactArchiver` registration (used automatically by `npm run verify:dry-runs` so dry-runs never write JSON into `docs/reports/`). `pretest` / `pretest:smoke` also run `npm run clean:reports` before live runs while preserving `docs/reports/.gitkeep`. |
 | `MAGENTO_ADMIN_TOKEN` | *(unset)* | Admin bearer token for the API-driven Background (ADR-0003). If set, used directly. |
 | `MAGENTO_ADMIN_USERNAME` | `admin` *(localhost only)* | Used to **mint** an admin token when `MAGENTO_ADMIN_TOKEN` is unset. The default applies only when `BASE_URL` resolves to localhost; against any other host this must be set explicitly. |
 | `MAGENTO_ADMIN_PASSWORD` | `Password123!` *(localhost only)* | Password for token minting (the Docker test-target admin password). Same localhost-only default as the username — required explicitly for any non-localhost target. |
@@ -228,16 +249,25 @@ The architectural decisions are recorded as short ADRs in `docs/adr/`:
 - Playwright over Cypress
 - Deterministic payment failure via an in-repo Magento module
 - API guest-cart seeding, session-bound via an in-repo test-fixture endpoint
+- Screenshots in Serenity living-documentation reports (ADR-0007)
 
 ## Status
 
-**November maintenance baseline.** MAG-MAINT-01 and MAG-MAINT-02 are resolved. The merged Phase 3 lockfile audited at zero findings. Phase 4 restored WebKit guest sessions in hosted CI. Main run [42717430993](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/42717430993) passed audit, Chromium, Firefox and Pages. WebKit passed 11/12 and remains exploratory. See the [backlog](docs/backlog.md) for the parked limitation.
+The single authoritative ledger of delivered items, maintenance candidates, and
+CI verification evidence lives in [`docs/backlog.md`](docs/backlog.md).
 
-The [9 December repair run](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/48332402863)
-passed the audit, required Chromium and Pages checks. Exploratory Firefox
-passed 12 of 12 and WebKit passed nine of 12. Follow the
-[workflow outcome](docs/implementation-plans/2026-12-08_lifecycle-p7-b2-workflow.md#outcome)
-for subsequent verification.
+- **December maintenance & scheduled baseline.** The 9 December audit repair run
+  ([48332402863](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/48332402863):
+  Chromium 12/12, Firefox 12/12, WebKit 9/12), the 9 December workflow merge run
+  ([48335539543](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/48335539543):
+  Chromium 12/12, Firefox 12/12, WebKit 11/12), and the 21 December scheduled `main`
+  run ([50816307582](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/50816307582):
+  all 7 jobs green) kept required CI and live Pages green.
+- **Tranche 3 remediation (`MAG-MAINT-09` / `XPS-01`).** Aligns Serenity/JS 3.50,
+  Playwright 1.66, Cucumber 13 and Node 24 LTS (`.nvmrc`), adds weekly
+  `.github/workflows/dependency-audit.yml` (`XPS-01` D6), hardens all CI/Compose
+  verdict scripts and UI/API oracles with failing negative controls, and clears
+  all five maintenance candidates tracked in [`docs/backlog.md`](docs/backlog.md).
 
 Backlog items #1–#15 are delivered. The full suite has **12 scenarios, 94 steps** against the
 pre-baked Dockerised Magento 2.4.8 store, including the payment-failure

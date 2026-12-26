@@ -9,29 +9,34 @@ notes are recorded here.
 ## The gate
 
 ```
-npm run audit:ci    # -> node scripts/audit-ci.mjs (parses `npm audit --json`)
+npm run audit:ci    # -> node scripts/audit-ci.mjs (parses `npm audit --package-lock-only --json`)
 ```
 
 - **Severity threshold: `high`.** The gate fails the build on any advisory of **high** or
   **critical** severity, across runtime and dev/test dependencies (a compromised test toolchain is
-  still a supply-chain risk). Moderate and low findings are reported but do not fail the gate; they
-  are triaged into the backlog instead.
-- **Resilient to npm's retiring audit endpoint.** `npm audit` conflates two different non-zero
-  exits: a real HIGH+ finding, and a transient failure of npm's legacy `/security/audits/quick`
-  endpoint (which is being retired and intermittently returns `400 "Invalid package tree"` even on
-  a clean tree - observed 2026-07-30, CI run 30573685643, while the identical lockfile passed
-  minutes earlier). [scripts/audit-ci.mjs](../scripts/audit-ci.mjs) therefore decides on the JSON
-  **content**, not the exit code: `>= 1` high/critical advisory fails; a valid report with none
-  passes; an endpoint/registry error is **retried** (3 attempts) and, if still unusable, treated as
-  **inconclusive** - it warns and does not red the build, because an unreachable advisory database
-  is not proof of a vulnerability. A real HIGH+ still fails the gate. Node built-ins only; no new
-  dependency in the tree being audited.
-- **Where it runs:** a dedicated `audit` job in [.github/workflows/ci.yml](../.github/workflows/ci.yml)
-  runs on every push and pull request, **independent of the Docker preflight** - so a transitive
-  HIGH is caught even when the store images are not baked, and without running once per browser in
-  the matrix `test` job.
-- **Local:** run `npm run audit:ci` before committing a lockfile or dependency change; run a bare
-  `npm audit` to see the full moderate/low picture.
+  still a supply-chain risk). Moderate and low findings are reported and triaged into the backlog
+  instead of silently accruing.
+- **Fail-closed on unusable audit output (`MAG-MAINT-06` / Decision `M-3(a)`).** `npm audit`
+  conflates a real HIGH+ finding with transient registry/endpoint failures (e.g. HTTP 400/502/503).
+  [scripts/audit-ci.mjs](../scripts/audit-ci.mjs) parses `npm audit --package-lock-only --json`
+  by **content**, requiring valid numeric `metadata.vulnerabilities` counts: `>= 1` high/critical
+  advisory fails immediately (exit `1`); a valid report with `0` high/critical passes (exit `0`);
+  empty, malformed, or missing-counts output is retried up to **3 attempts** and, if still
+  unusable, **fails closed (exit `1`)** so an advisory-endpoint outage can never turn the security
+  gate silently green (a transient outage is cleared by re-running the job). Every negative-control
+  path is unit-tested in `test/unit/audit-ci.test.ts`. Node built-ins only; no new dependency in
+  the tree being audited.
+- **Where it runs:**
+  - The dedicated `audit` job in [.github/workflows/ci.yml](../.github/workflows/ci.yml) runs
+    full `npm run verify` (`tsc --noEmit`, `test:unit`, `audit:ci`, and counted dry-runs) on every
+    push and pull request, **independent of Docker preflight**.
+  - [.github/workflows/dependency-audit.yml](../.github/workflows/dependency-audit.yml) (`XPS-01`
+    Decision D6) runs weekly (Mondays 06:00 UTC), on manual dispatch, and on dependency-surface
+    PRs with read-only permissions, capturing prod + full JSON audit artefacts (7-day retention),
+    enforcing zero production vulnerabilities (`npm audit --package-lock-only --omit=dev`), and
+    running `npm run audit:ci`.
+- **Local:** run `npm run verify` (or `npm run audit:ci` + `npm audit --package-lock-only`) before
+  committing any manifest or lockfile change.
 
 ## Current state
 
@@ -115,13 +120,14 @@ cadence (or sooner if an advisory or a required upgrade forces it):
 - **GitHub Actions SHA review** - the workflow actions are pinned to full commit SHAs (CODEX-08, see
   the runbook below); the pins are periodically re-reviewed and refreshed to the current patch of the
   same major.
-- **Base-image / GHCR digest review** - the baked Magento store images are digest-pinned in
-  `docker-compose.ci.yml` (CODEX-09); the pins and the markoshust base images are checked for
-  security refreshes, adopting a fresh bake (whose digest the bake run summary prints) when one is
-  warranted.
-- **Serenity / Node / Playwright upgrade boundary** - the Serenity-JS suite, Node engine floor
-  (`>=20`), and Playwright are upgraded deliberately, verifying the single-stdout-formatter
-  constraint and the `@serenity-js/cucumber` supported range each time.
+- **Base-image, sidecar & GHCR digest review** - all six Compose runtime containers
+  (`docker-compose.yml` + `docker-compose.ci.yml`) and both store Dockerfiles
+  (`Dockerfile.store-app`, `Dockerfile.store-db`) are pinned with immutable `@sha256:` digests
+  (`CODEX-09` + `MAG-MAINT-09` / `M-4(a)`), enforced in unit tests (`test/unit/workflow-contract.test.ts`)
+  and CI preflight (`scripts/check-ghcr-images.mjs`). Check for security refreshes quarterly.
+- **Serenity / Node / Playwright upgrade boundary** - CI pins Node 24 LTS via `.nvmrc`
+  (`engines.node: "^22.22.2 || ^24.15.0 || >=26"`). Upgrade Serenity/JS, Cucumber, Playwright and
+  Node deliberately, verifying the single-stdout-formatter constraint and counted dry-runs each time.
 
 A finding opens **required backlog work** when it is a HIGH+ advisory, a security refresh of a
 consumed image, or an upgrade blocking a supported-version boundary; anything else may be recorded
@@ -143,23 +149,24 @@ and Chromium gates. Exact-main validation after owner merge remains a separate a
 
 ## GitHub Actions pin runbook (CODEX-08)
 
-Every `uses:` in [.github/workflows/ci.yml](../.github/workflows/ci.yml) and
-[.github/workflows/bake.yml](../.github/workflows/bake.yml) is pinned to a **full 40-character commit
-SHA** with a trailing `# vX.Y.Z` comment recording the human-readable version it resolves to. A
-mutable tag (`@v4`) lets the referenced code change with no repository diff; a SHA is immutable, so
-what CI executes is exactly what was reviewed. The comment is the only thing a reader scans; the SHA
-is the thing Actions runs.
+Every `uses:` in [.github/workflows/ci.yml](../.github/workflows/ci.yml),
+[.github/workflows/bake.yml](../.github/workflows/bake.yml) and
+[.github/workflows/dependency-audit.yml](../.github/workflows/dependency-audit.yml) is pinned to a
+**full 40-character commit SHA** with a trailing `# vX.Y.Z` comment recording the human-readable
+version it resolves to, enforced automatically by `test/unit/workflow-contract.test.ts`. A mutable
+tag (`@v7`) lets the referenced code change with no repository diff; a SHA is immutable, so what CI
+executes is exactly what was reviewed.
 
-Currently pinned (all at the latest patch of their reviewed major — a SHA pin is supply-chain
-hardening, **not** a version bump):
+Currently pinned (Node 24 native releases, verified via `gh api` on `2026-12-26` under `MAG-MAINT-09`):
 
 | Action | Version | SHA |
 |---|---|---|
-| `actions/checkout` | v4.4.0 | `11d5960a326750d5838078e36cf38b85af677262` |
-| `actions/setup-node` | v4.4.0 | `49933ea5288caeca8642d1e84afbd3f7d6820020` |
-| `actions/upload-pages-artifact` | v3.0.1 | `56afc609e74202658d3ffba0e8f6dda462b719fa` |
-| `actions/deploy-pages` | v4.0.5 | `d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e` |
-| `docker/login-action` | v3.7.0 | `c94ce9fb468520275223c153574b00df6fe4bcc9` |
+| `actions/checkout` | v7.0.1 | `3d3c42e5aac5ba805825da76410c181273ba90b1` |
+| `actions/setup-node` | v7.2.0 | `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce` |
+| `actions/upload-artifact` | v7.0.2 | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` |
+| `actions/upload-pages-artifact` | v5.0.1 | `184611a949513b20f61dfa428290541c8711cfdf` |
+| `actions/deploy-pages` | v5.0.1 | `368f82528645a54fb793d4d04e342629a3f51346` |
+| `docker/login-action` | v4.8.0 | `8aa5831fb8d48d8f76594c7ddde61ae58019f550` |
 
 **To refresh a pin** (quarterly, or when a security advisory or required feature forces it):
 

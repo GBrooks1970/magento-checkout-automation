@@ -20,11 +20,11 @@ four-stage lifecycle — **Sketch → Designed → Accepted → Done** — is de
 | # | File | Stage | Backlog item |
 |---|---|---|---|
 | 0001 | [0001-screenshots-in-test-reports.md](0001-screenshots-in-test-reports.md) | ✅ Done | #12 (ADR-0007) |
-| 0002 | [0002-trace-video-capture-on-failure.md](0002-trace-video-capture-on-failure.md) | Accepted (sketch) | #13 |
-| 0003 | [0003-cross-browser-run-matrix.md](0003-cross-browser-run-matrix.md) | Accepted (sketch) | #14 |
+| 0002 | [0002-trace-video-capture-on-failure.md](0002-trace-video-capture-on-failure.md) | ✅ Done (2026-07-17) | #13 (PR #37) |
+| 0003 | [0003-cross-browser-run-matrix.md](0003-cross-browser-run-matrix.md) | ✅ Done (2026-07-17) | #14 (PR #37) |
 | 0004 | [0004-accessibility-smoke-checks.md](0004-accessibility-smoke-checks.md) | Proposed (sketch) | — |
 | 0005 | [0005-visual-regression-baseline.md](0005-visual-regression-baseline.md) | Proposed (sketch) | — |
-| 0006 | [0006-scheduled-freshness-watch.md](0006-scheduled-freshness-watch.md) | Proposed (sketch) | — |
+| 0006 | [0006-scheduled-freshness-watch.md](0006-scheduled-freshness-watch.md) | Partially realised (`MAG-MAINT-09` / `XPS-01` D6) | — |
 | 0007 | [0007-performance-budget.md](0007-performance-budget.md) | Proposed (sketch) | — |
 
 > Keep this index and the register in [`../README.md`](../README.md) in step whenever a proposal

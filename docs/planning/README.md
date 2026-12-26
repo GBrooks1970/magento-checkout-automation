@@ -53,11 +53,11 @@ retained as the design record). The **register** below is the canonical status l
 | # | Proposal | Status | File | Rough effort |
 |---|---|---|---|---|
 | 0001 | Screenshots in the test reports (CI/local configurable) | ✅ **Done** (backlog #12, ADR-0007) | [proposals/0001-…](proposals/0001-screenshots-in-test-reports.md) | 3–5 h |
-| 0002 | Trace + video capture on failure (CI debugging) | **Accepted** (backlog #13, 2026-06-19) | [proposals/0002-…](proposals/0002-trace-video-capture-on-failure.md) | 2–4 h |
-| 0003 | Cross-browser run matrix (Firefox / WebKit) | **Accepted** (backlog #14, 2026-06-19) | [proposals/0003-…](proposals/0003-cross-browser-run-matrix.md) | 4–6 h |
+| 0002 | Trace + video capture on failure (CI debugging) | ✅ **Done** (backlog #13, PR #37, 2026-07-17) | [proposals/0002-…](proposals/0002-trace-video-capture-on-failure.md) | 2–4 h |
+| 0003 | Cross-browser run matrix (Firefox / WebKit) | ✅ **Done** (backlog #14, PR #37, 2026-07-17; Item #15 exploratory promotion gate active) | [proposals/0003-…](proposals/0003-cross-browser-run-matrix.md) | 4–6 h |
 | 0004 | Accessibility smoke checks on key pages | Proposed | [proposals/0004-…](proposals/0004-accessibility-smoke-checks.md) | 4–8 h |
 | 0005 | Visual-regression baseline on the checkout pages | Proposed | [proposals/0005-…](proposals/0005-visual-regression-baseline.md) | 6–10 h |
-| 0006 | Scheduled "freshness" CI run + dependency/image drift watch | Proposed | [proposals/0006-…](proposals/0006-scheduled-freshness-watch.md) | 3–5 h |
+| 0006 | Scheduled "freshness" CI run + dependency/image drift watch | Partially realised (`ci.yml` weekly schedule + `dependency-audit.yml` under `XPS-01` D6 / `MAG-MAINT-09`; full image-drift automation remains Proposed) | [proposals/0006-…](proposals/0006-scheduled-freshness-watch.md) | 3–5 h |
 | 0007 | Performance budget on checkout page loads | Proposed | [proposals/0007-…](proposals/0007-performance-budget.md) | 5–8 h |
 
 The **problem, sketch, and trade-off** for each proposal now live in its file under
