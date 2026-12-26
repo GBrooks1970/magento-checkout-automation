@@ -1,13 +1,17 @@
 # Magento Checkout Automation — Backlog
 
-> **26 December 2026 (`MAG-MAINT-09` / `XPS-01` Tranche 3 — PR pending owner merge).**
-> Approved by Gary Brooks on `2026-12-23` (`M-1(a)`..`M-5(a)`). Implemented on branch
-> `maint/mag-maint-09-xps-01-tranche-3-remediation` against `main@17eca7c`, addressing all
-> five candidates (`MAG-MAINT-03`, `04`, `06`, `07`, `08`) and all nine findings from
-> `Antigravity_Gemini_4_v1`, aligning Serenity/JS 3.50 + Playwright 1.66 + Cucumber 13 +
-> Node 24 LTS (`.nvmrc`), adding weekly `.github/workflows/dependency-audit.yml` (`XPS-01` D6),
-> digest-pinning all six Compose services and Dockerfiles, and reconciling all ten companion
-> docs. Owner retains sole merge authority; exact-main and GitHub Pages acceptance follows merge.
+> **26 December 2026 (`MAG-MAINT-09` / `XPS-01` Tranche 3 — COMPLETE).**
+> Approved by Gary Brooks on `2026-12-23` (`M-1(a)`..`M-5(a)`), merged in
+> [PR #80](https://github.com/GBrooks1970/magento-checkout-automation/pull/80) at `main@2ae5644`,
+> and verified green on exact-head `main` (`e2e` run [`51967316180`](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/51967316180)
+> incl. Dockerised Magento 2.4.8 Chromium E2E `12/12` and `deploy-pages`; live Serenity Reports
+> HTTP `200`, `74,820` B at <https://gbrooks1970.github.io/magento-checkout-automation/>).
+> Closed all five candidates (`MAG-MAINT-03`, `04`, `06`, `07`, `08`) and all nine findings from
+> `Antigravity_Gemini_4_v1`, aligned Serenity/JS 3.50 + Playwright 1.66 + Cucumber 13 +
+> Node 24 LTS (`.nvmrc`) (`0/0` audit), added weekly `.github/workflows/dependency-audit.yml`
+> (`XPS-01` D6), digest-pinned all six Compose services and Dockerfiles, and reconciled all ten
+> companion docs. Repository returns to resting with `0` open items and `0` unauthorised candidates;
+> exploratory Firefox/WebKit posture under Item #15 preserved.
 
 > **9 December 2026.** Maintenance is complete. The owner authorised the
 > [audit repair](https://github.com/GBrooks1970/magento-checkout-automation/pull/75) first and the [workflow](https://github.com/GBrooks1970/magento-checkout-automation/pull/74) second. Both merges
@@ -41,7 +45,7 @@
 > the engine-portability gap exposed by that matrix. All Items #1–#15 are now resolved; Firefox and
 > WebKit remain non-blocking until the operational promotion evidence recorded under Item #15 exists.**
 
-**Version:** 20. Five maintenance candidates (`MAG-MAINT-03`, `04`, `06`, `07`, `08`) and all nine `Antigravity_Gemini_4_v1` review risks are implemented on the unmerged `MAG-MAINT-09` Tranche 3 PR awaiting owner merge and exact-main verification (`0` unauthorised candidates remaining).
+**Version:** 21. `MAG-MAINT-09` (Tranche 3) merged in [PR #80](https://github.com/GBrooks1970/magento-checkout-automation/pull/80) (`main@2ae5644`, `e2e` `51967316180` PASS, live Pages HTTP `200`). All five maintenance candidates (`MAG-MAINT-03`, `04`, `06`, `07`, `08`) and all nine `Antigravity_Gemini_4_v1` review risks are closed (`0` open items, `0` unauthorised candidates, `0/0` audit); repository returns to resting.
 **Last Updated:** 2026-12-26
 **Based on:** Main `17eca7c` (with `MAG-MAINT-09` PR open for owner review).
 Version 20 records `MAG-MAINT-09` (`XPS-01` Tranche 3) implementation against `main@17eca7c` and scheduled main run `50816307582` (`2026-12-21`).
