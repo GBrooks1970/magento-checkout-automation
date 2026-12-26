@@ -1,15 +1,15 @@
 ---
 version: 1
 created: 2026-12-23T10:50Z
-updated: 2026-12-26T12:22Z
+updated: 2026-12-26T15:30Z
 project: magento-checkout-automation
 type: implementation-plan
 item: MAG-MAINT-09
-status: approved
+status: implemented
 approved: 2026-12-23
 approved-by: Gary Brooks
 merge-authority: owner
-delivered: pending
+delivered: 2026-12-26
 language: en-GB
 ---
 
@@ -263,6 +263,4 @@ Central decisions requiring explicit owner selection before implementation start
 
 ## Outcome
 
-Approved on `2026-12-23` by Gary Brooks (`M-1(a)` through `M-5(a)`). Committed as the
-mandatory approval-first gate on `maint/mag-maint-09-xps-01-tranche-3-remediation`
-before any dependency, code, workflow or documentation edits.
+Implemented, merged on owner authority in [PR 80](https://github.com/GBrooks1970/magento-checkout-automation/pull/80) at `main@2ae5644` (`2026-12-26`), and verified green on exact-head `main` (`e2e` run [`51967316180`](https://github.com/GBrooks1970/magento-checkout-automation/actions/runs/51967316180) PASS including Dockerised Magento 2.4.8 Chromium E2E `12/12` and `deploy-pages`; live Serenity Reports HTTP `200`, `74,820` B at <https://gbrooks1970.github.io/magento-checkout-automation/>). All five maintenance candidates (`MAG-MAINT-03`, `04`, `06`, `07`, `08`) are closed (`0` open items, `0/0` audit); exploratory Firefox/WebKit posture under Item #15 preserved.
